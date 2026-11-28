@@ -12,7 +12,7 @@ Target: **v1.0 at the end of January 2027.** Dates may move; this page is update
 | Test devices | Disk image test devices + privileged helper | 6/6 | ✅ done |
 | **v0.2** | Install and reset wizard: backup, format, firmware, bootloader, guided DFU, uninstall | 12/12 | ✅ done |
 | **v0.3** | Our own firmware build: name, custom boot logo, update channel, health page | 12/12 | ✅ done |
-| **v0.4** | Music library and sync: tags, cover art, sorting rules, playlists, conversion, import folder | 0/12 | ⏳ |
+| **v0.4** | Music library and sync: tags, cover art, sorting rules, playlists, conversion, import folder, iPod file browser | 0/13 | ⏳ |
 | **v0.5** | Settings editor, fonts, menu order, game library, listening recap | 0/8 | ⏳ |
 | **v0.6** | Themes: browser, editor with live preview, simple mode, default TacetOS theme | 0/11 | ⏳ |
 | **v0.7** | Translations: language picked at first launch and in Settings, French, then many more | 0/3 | ⏳ |
@@ -96,9 +96,10 @@ Target: **v1.0 at the end of January 2027.** Dates may move; this page is update
 - [ ] One-click sync: differences, progress, mirror mode with a preview of what will be deleted
 - [ ] Automatic conversion of formats the iPod cannot play, optional space saving
 - [ ] Music database built on the computer
-- [ ] Playlist link to a "to find" list (no downloads, only links to legal sources)
+- [ ] Exported playlist to a "to find" list: what you already have, what is missing (no downloads, only links to legal sources)
 - [ ] Import folder and drag and drop: TacetOS tags, sorts and readies your own files, opens `.zip` albums, spots duplicates
 - [ ] iPod card: a faithful drawing of the model and its colour, a storage bar by type, a clear summary
+- [ ] iPod file browser: see, move, rename and delete the files on the iPod, with the same change offered in the library
 - [ ] Real-device test with a full library
 
 ## v0.5 · Settings, fonts, menus
