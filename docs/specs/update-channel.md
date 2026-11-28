@@ -118,6 +118,8 @@ Rules:
 
 When a progress file exists for the iPod, Resume stays the only main button and the update line is not shown: the flow in progress comes first.
 
+**After a flow**: the volume stays mounted, so detection would keep the firmware line it read before the flow. When a flow reaches `finish` (an update, but also an install or an uninstall), the app reads the iPod again (its info file, `detection.md` section 7.3) before the card is set again, then compares it with the last read of the index. Right after an update the card shows the new version, with no update line and no Update button.
+
 **Silence**: an index that cannot be read (no network, a time out, a missing file, a bad format, a model not in the index, a version that is not newer) shows nothing, no error and no line. Each case writes one log line with its reason. The default address of a build before the beta always ends in "no update", silently.
 
 ## 9. What the tests need
