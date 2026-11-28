@@ -288,9 +288,16 @@ HelperInfo LinuxDiagnoseSources::helper() const
     // The hello comes some time after the start. A `cancel` of no request waits
     // for it (or for the helper to be missing, silent or of another version)
     // and changes nothing.
+    HelperAnswer answer;
     if (m_client.hello().isEmpty())
-        callHelper(m_client, QString(helper::cmd::cancel), {{QStringLiteral("request"), 0}});
-    return helperInfoFromHello(m_client.hello());
+        answer =
+            callHelper(m_client, QString(helper::cmd::cancel), {{QStringLiteral("request"), 0}});
+    HelperInfo info = helperInfoFromHello(m_client.hello());
+    // The client drops the hello of a helper of another version, but that
+    // helper is there: "does not match", not "missing".
+    if (answer.code == QString(helper::err::helperMismatch))
+        info.found = true;
+    return info;
 }
 
 bool LinuxDiagnoseSources::udevRulePresent() const
