@@ -196,6 +196,16 @@ set_target_properties(tacetos PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "TacetOS"
 )
 
+# The app looks for the helper next to its own executable only (helper.md
+# section 2.3), so every build puts the helper of the same build there.
+add_dependencies(tacetos tacet-helper)
+add_custom_command(TARGET tacetos POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:tacet-helper>
+        $<TARGET_FILE_DIR:tacetos>/$<TARGET_FILE_NAME:tacet-helper>
+    COMMENT "Copying tacet-helper next to tacetos"
+)
+
 # The launcher entry and the icon for the desktop of Linux. Nothing is installed by the build:
 # only `cmake --install` puts them in place.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

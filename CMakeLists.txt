@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(TacetOS
-    VERSION 0.3.0
+    VERSION 0.4.0
     DESCRIPTION "Desktop app and custom firmware for the classic iPod"
     HOMEPAGE_URL "https://github.com/vadmyro/TacetOS"
     LANGUAGES CXX)
