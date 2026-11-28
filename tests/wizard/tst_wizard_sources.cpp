@@ -302,6 +302,16 @@ private slots:
         helper::HelperClient none;
         none.setProgram(QDir::temp().filePath(QStringLiteral("tacetos-no-such-helper")));
         QVERIFY(!LinuxDiagnoseSources(config, view, commands, none).helper().found);
+
+        // A helper of another version: the client drops its hello, but the
+        // helper is there, so the check says "does not match", not "missing".
+        helper::HelperClient other;
+        other.setProgram(QStringLiteral(TACETOS_HELPER_PROGRAM));
+        other.setExpectedVersion(QStringLiteral("0.0.1"));
+        const HelperInfo old = LinuxDiagnoseSources(config, view, commands, other).helper();
+        QVERIFY(old.found);
+        QVERIFY(!old.protocolOk);
+        other.shutdown();
     }
 
     // A volume that is a folder on another disk, as in the tests: the system

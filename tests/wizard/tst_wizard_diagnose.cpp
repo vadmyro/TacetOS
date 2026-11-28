@@ -220,6 +220,10 @@ void TstWizardDiagnose::rows_data()
                              << "system" << F << "later version" << none;
     QTest::newRow("no helper") << true << Change([](DiagnoseInput &i) { i.helper.found = false; })
                                << "helper" << F << "helper program is missing" << none;
+    // As it is read from an empty hello: no protocol either, still "missing".
+    QTest::newRow("no helper, no hello")
+        << true << Change([](DiagnoseInput &i) { i.helper = HelperInfo(); }) << "helper" << F
+        << "helper program is missing" << none;
     QTest::newRow("helper of another version")
         << true << Change([](DiagnoseInput &i) { i.helper.protocolOk = false; }) << "helper" << F
         << "does not match" << none;
