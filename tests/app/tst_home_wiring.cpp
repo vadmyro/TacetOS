@@ -173,6 +173,7 @@ private slots:
     void tacetosCardShowsTheUpdate();
     void refreshReadsTheChannelAgain();
     void aChannelThatFailsShowsNothing();
+    void afterAnUpdateTheCardOffersNoUpdate();
     void startsWithTheEmbeddedModels();
 
 private:
@@ -555,6 +556,52 @@ void TstHomeWiring::aChannelThatFailsShowsNothing()
     QCOMPARE(s.card()->wizardButton()->text(), QStringLiteral("Uninstall"));
     for (const journal::Entry &entry : s.window.journal()->entries())
         QVERIFY2(entry.level != journal::Level::Error, qPrintable(entry.text));
+}
+
+// Update section 8, after a flow: the update wrote the new info file and the volume stayed
+// mounted, so no disk event comes. When the flow reaches `finish` the iPod is read again: the
+// card has the new version and offers no update, without a second read of the index.
+void TstHomeWiring::afterAnUpdateTheCardOffersNoUpdate()
+{
+    QTemporaryDir channel;
+    QVERIFY(channel.isValid());
+    QVERIFY(writeIndex(channel.path(), QStringLiteral("0.3.0")));
+    QTemporaryDir folders;
+    QVERIFY(folders.isValid());
+    Setup s(models_);
+    WizardLauncher::Config config;
+    config.dataDir = folders.filePath(QStringLiteral("data"));
+    config.backupRoot = folders.filePath(QStringLiteral("backups"));
+    config.helperProgram = folders.filePath(QStringLiteral("no-such-helper"));
+    config.appVersion = QStringLiteral("0.3.0");
+    config.models = models_;
+    s.window.attachWizard(config);
+    QVERIFY(s.window.wizard());
+    s.window.attachUpdateChannel(folderChannel(channel.path()));
+    s.giveTacetos(QStringLiteral("0.3.0-dev"));
+    s.plug();
+    s.giveDisk(true);
+    QTRY_VERIFY(s.card()->updateLabel()->isVisibleTo(s.card()));
+    QCOMPARE(s.card()->wizardButton()->text(), QStringLiteral("Update"));
+
+    // The update writes the files; the volume stays, so time passing changes nothing (the bug of
+    // the second test on the Classic: "Update available" until the iPod was plugged again).
+    s.giveTacetos(QStringLiteral("0.3.0"));
+    s.clock.now += 16'000;
+    s.window.driver()->wake();
+    QTest::qWait(50);
+    QVERIFY(s.card()->updateLabel()->isVisibleTo(s.card()));
+
+    emit s.window.wizard()->flowFinished(kPort);
+    QTRY_VERIFY(!s.card()->updateLabel()->isVisibleTo(s.card()));
+    QCOMPARE(s.card()->wizardButton()->text(), QStringLiteral("Uninstall"));
+    const auto *firmware = s.card()->findChild<QLabel *>(QStringLiteral("ipodFirmware"));
+    QVERIFY(firmware);
+    QCOMPARE(firmware->text(), QStringLiteral("TacetOS 0.3.0"));
+    QCOMPARE(s.window.updateWatcher()->updateFor(kPort), QString());
+    QCOMPARE(s.window.updateWatcher()->reads(), 1);
+    QCOMPARE(linesWith(s.window.journal(), QStringLiteral("Update TacetOS 0.3.0 for ipod6g")), 1);
+    QCOMPARE(linesWith(s.window.journal(), QStringLiteral("No update")), 1);
 }
 
 void TstHomeWiring::startsWithTheEmbeddedModels()
