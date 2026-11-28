@@ -138,6 +138,7 @@ void MainWindow::attachWizard(const WizardLauncher::Config &config)
         return;
     launcher_ = std::make_unique<WizardLauncher>(config, *tracker_, journal_.get());
     connect(launcher_.get(), &WizardLauncher::stateChanged, this, &MainWindow::showWizardState);
+    connect(launcher_.get(), &WizardLauncher::flowFinished, this, &MainWindow::readIpodAgain);
     // The buttons of a card are those of the first screen: the progress files that wait are
     // known at once.
     showEntries();
@@ -182,6 +183,18 @@ void MainWindow::closeEvent(QCloseEvent *event)
         return;
     }
     QMainWindow::closeEvent(event);
+}
+
+// Update section 8, after a flow: the volume stayed mounted, so detection still has the info file
+// of before. Reading the iPod again gives the card the version now on it, which the update watcher
+// compares with its last read of the index. The state of the card stays `ready`, so the list is
+// not sent again by itself: it is set here.
+void MainWindow::readIpodAgain()
+{
+    if (!tracker_)
+        return;
+    tracker_->refresh();
+    showEntries();
 }
 
 // Screens section 1.1: a card shows "Resume" when a progress file waits and "Show" when the

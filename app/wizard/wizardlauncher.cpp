@@ -284,6 +284,8 @@ WizardWindow *WizardLauncher::open(const QString &port, HomeAction action,
         closeSession(serial);
         emit stateChanged(port);
     });
+    connect(session->runner.get(), &WizardRunner::flowFinished, this,
+            [this, port] { emit flowFinished(port); });
     if (journal_)
         journal_->add(journal::Level::Info, journal::Domain::App, port,
                       QStringLiteral("wizard opened: model %1, real writes %2")

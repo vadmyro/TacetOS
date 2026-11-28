@@ -75,6 +75,8 @@ public:
 signals:
     // The progress files or the windows changed: the home screen sets its buttons again.
     void stateChanged(const QString &port);
+    // A flow of this port reached `finish`: what is on the iPod changed.
+    void flowFinished(const QString &port);
 
 private:
     struct Session;

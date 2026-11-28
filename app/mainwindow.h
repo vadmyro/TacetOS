@@ -81,6 +81,8 @@ public:
     HealthWatcher *healthWatcher() const { return health_.get(); }
     // Section 1.3: why the app cannot quit now, empty when it can.
     QString quitRefusal() const;
+    // Update section 8: a wizard flow reached `finish`, so detection reads the iPods again.
+    void readIpodAgain();
 
 signals:
     void wizardRequested(const QString &port, tacetos::HomeAction action);
