@@ -15,6 +15,12 @@ on:
       - 'docs/assets/**'
       - '.github/**'
       - 'firmware/**'
+      - '**'
+      - '!docs/**'
+      - '!**.md'
+      - 'docs/assets/**'
+      - '.github/**'
+      - 'firmware/**'
       - 'tests/**'
       - '**/CMakeLists.txt'
     # Every branch, and the release tags. With tags alone, a push to a branch would no
@@ -31,10 +37,48 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+※ recap: On clôture P7.2c, et 11 commits sur 12 sont sur GitHub. Il reste le commit de `ci.yml` (TagLib et ffmpeg), refusé par le jeton, qui fait échouer la CI Ubuntu. Prochaine action : le coller à la main sur github.com, puis me dire « fait ». (disable recaps in /config)
+
+❯ donne le nom puis le contenu complet comme cela je commit ça exactement
+
+Fichier : .github/workflows/ci.yml (dans vadmyro/TacetOS, branche main)
+
+Titre du commit : v0.4: CI installs TagLib and ffmpeg for the library tests
+
+Contenu complet (c'est le fichier local, identique à ce que envoyer.sh aurait envoyé) :
+
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 vadmyro
+
+name: CI
+
+on:
+    # pattern wins, so the folders below always start it, notes in them included. The
+    # logo of the app is read by the build, so it stays in too.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**.md'
+      - 'docs/assets/**'
+      - '.github/**'
+      - 'firmware/**'
+      - 'tests/**'
+      - '**/CMakeLists.txt'
+    # Every branch, and the release tags. With tags alone, a push to a branch would no
+    # longer start the CI. GitHub does not apply the paths above to a tag.
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   # Oldest Qt version we support. Developers usually build with a newer one.
-  QT_VERSION: '6.8.3'
   CLANG_FORMAT_VERSION: '22.1.8'
 
 jobs:
@@ -72,21 +116,19 @@ jobs:
           version: ${{ env.QT_VERSION }}
           cache: true
 
-      - name: Install libudev, libusb and dosfstools
-        # libudev: the udev monitor of the device detection (without it the build still works
         # and polls). libusb: the USB access of the Classic install, only compiled, never run by
         # the tests. dosfstools: fsck.fat, the second reader of the FAT32 format tests (they
-        # skip that check without it).
+        # skip that check without it). TagLib (1.13 here): the tags of the music library, needed
+        # to build. ffmpeg: the fake libraries of the tests (they are skipped without it). The
+        # SQLite driver of the library cache comes with Qt.
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev libusb-1.0-0-dev dosfstools
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev libusb-1.0-0-dev dosfstools libtag1-dev ffmpeg
 
       - name: Reference tool settings
         # Built outside the tree and only for the comparison tests, which are skipped without it.
         # The 2nd generation nano image goes through a loop disk (sudo), so this is Linux only.
         if: runner.os == 'Linux'
         run: |
-          echo "TACETOS_REFERENCE_TOOLS_DIR=$RUNNER_TEMP/reference-tools" >> "$GITHUB_ENV"
-          echo "TACETOS_REFERENCE_LOOP=1" >> "$GITHUB_ENV"
           echo "TACETOS_DFU_PARTS_DIR=$RUNNER_TEMP/dfu-parts" >> "$GITHUB_ENV"
 
       - name: Cache the reference partition tool
@@ -95,13 +137,11 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/reference-tools/partition-tool
-          key: reference-tools-${{ hashFiles('firmware/base.lock', 'tests/reference/build-reference-tools.sh') }}
+          key: reference-tools-${{ hashFiles('firmware/base.lock', 'tests/reference/build-reference-too
 
       - name: Build the reference partition tool
         if: runner.os == 'Linux' && steps.reference-cache.outputs.cache-hit != 'true'
         # Called through bash: the scripts are not stored as executable in the repository.
-        run: bash tests/reference/build-reference-tools.sh
-
       - name: Restore the ARM toolchain
         # Built from the pinned sources by build-dfu-parts.sh, which takes a while: kept.
         # Saved right after it is built (below), so that a failing test does not lose it.
@@ -115,8 +155,6 @@ jobs:
       - name: Install the toolchain build tools
         # The toolchain script of the base sources stops at once without them. It looks
         # for the libtool program, which Ubuntu ships in libtool-bin, not in libtool.
-        if: runner.os == 'Linux' && steps.toolchain-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get install -y texinfo autoconf automake libtool libtool-bin flex bison
 
       - name: Restore the Classic DFU parts
         if: runner.os == 'Linux'
@@ -140,7 +178,7 @@ jobs:
         run: bash tests/reference/build-dfu-parts.sh --toolchain "$RUNNER_TEMP/toolchain"
 
       - name: Save the ARM toolchain
-        if: runner.os == 'Linux' && steps.toolchain-cache.outputs.cache-hit != 'true' && steps.dfu-parts-build.outcome == 'success'
+        if: runner.os == 'Linux' && steps.toolchain-cache.outputs.cache-hit != 'true' && steps.dfu-part
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/toolchain
@@ -157,8 +195,6 @@ jobs:
         # Warnings are errors on Linux and macOS. Windows reports them only, for now.
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=${{ runner.os != 'Windows' && 'ON' || 'OFF' }} -DTACETOS_FETCH_FONT=ON
 
-      - name: Build
-        # A bound on the jobs: without a number, make starts every file at once and the
         # runner runs out of memory, which GitHub reports as a cancelled job.
         run: cmake --build --preset ${{ matrix.preset }} --parallel 4
 
@@ -172,8 +208,6 @@ jobs:
 
   firmware-prepare:
     # Runs once before the firmware builds: lists the models and makes sure the ARM
-    # toolchain is in the cache, so that the ten builds never make it themselves.
-    name: firmware (prepare)
     runs-on: ubuntu-24.04
     outputs:
       targets: ${{ steps.models.outputs.targets }}
@@ -220,7 +254,7 @@ jobs:
         if: steps.toolchain-cache.outputs.cache-hit != 'true'
         run: |
           bash firmware/apply.sh --dest "$RUNNER_TEMP/fw/src"
-          bash firmware/build.sh --toolchain-only --src "$RUNNER_TEMP/fw/src" --toolchain "$RUNNER_TEMP/toolchain"
+          bash firmware/build.sh --toolchain-only --src "$RUNNER_TEMP/fw/src" --toolchain "$RUNNER_TEMP
 
       - name: Save the ARM toolchain
         if: steps.toolchain-cache.outputs.cache-hit != 'true'
@@ -255,7 +289,7 @@ jobs:
       - name: Install the toolchain build tools
         # Only when the cache is empty anyway: build.sh then builds the toolchain itself.
         if: steps.toolchain-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y texinfo autoconf automake libtool libtool-bin flex bison
+        run: sudo apt-get update && sudo apt-get install -y texinfo autoconf automake libtool libtool-b
 
       - name: Install Pillow
         # brand.sh draws the TacetOS logo and icon into the base's images.
@@ -265,20 +299,20 @@ jobs:
         run: bash firmware/apply.sh --dest "$RUNNER_TEMP/fw/src"
 
       - name: Build the firmware
-        run: bash firmware/build.sh --target "$TARGET" --type N --version "${{ needs.firmware-prepare.outputs.version }}" --src "$RUNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out" --toolchain "$RUNNER_TEMP/toolchain"
+        run: bash firmware/build.sh --target "$TARGET" --type N --version "${{ needs.firmware-prepare.oNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out" --toolchain "$RUNNER_TEMP/toolchain"
 
       - name: Build the bootloader
-        run: bash firmware/build.sh --target "$TARGET" --type B --version "${{ needs.firmware-prepare.outputs.version }}" --src "$RUNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out" --toolchain "$RUNNER_TEMP/toolchain"
+        run: bash firmware/build.sh --target "$TARGET" --type B --version "${{ needs.firmware-prepare.oNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out" --toolchain "$RUNNER_TEMP/toolchain"
 
       - name: Check the branding of the builds
         # The listed plugins the base does not build for this model are shown first (branding 7.7).
         run: |
           echo "Listed plugins the base does not build for $TARGET:"
           cat "$RUNNER_TEMP/fw/out/$TARGET-plugins-absent.txt"
-          bash firmware/check-build.sh --target "$TARGET" --types N,B --plugins --src "$RUNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out"
+          bash firmware/check-build.sh --target "$TARGET" --types N,B --plugins --src "$RUNNER_TEMP/fw/ut"
 
       - name: Package
-        run: bash firmware/package.sh --target "$TARGET" --version "${{ needs.firmware-prepare.outputs.version }}" --in "$RUNNER_TEMP/fw/out" --out "$RUNNER_TEMP/fw/package"
+        run: bash firmware/package.sh --target "$TARGET" --version "${{ needs.firmware-prepare.outputs.P/fw/out" --out "$RUNNER_TEMP/fw/package"
 
       - name: Check the package against its manifest
         working-directory: ${{ runner.temp }}/fw/package
@@ -333,10 +367,10 @@ jobs:
         run: bash firmware/apply.sh --dest "$RUNNER_TEMP/fw/src"
 
       - name: Build the simulator
-        run: bash firmware/build.sh --target "$TARGET" --type S --version "${{ needs.firmware-prepare.outputs.version }}" --src "$RUNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out"
+        run: bash firmware/build.sh --target "$TARGET" --type S --version "${{ needs.firmware-prepare.oNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out"
 
       - name: Check the branding of the build
-        run: bash firmware/check-build.sh --target "$TARGET" --types S --src "$RUNNER_TEMP/fw/src" --out "$RUNNER_TEMP/fw/out"
+        run: bash firmware/check-build.sh --target "$TARGET" --types S --src "$RUNNER_TEMP/fw/src" --ou
 
       - name: Keep the simulator
         uses: actions/upload-artifact@v7
@@ -395,13 +429,13 @@ jobs:
       - name: Create the draft release
         run: |
           count="$(ls "$RUNNER_TEMP/release" | wc -l)"
-          [ "$count" -eq 31 ] || { echo "expected 31 files, found $count" >&2; ls "$RUNNER_TEMP/release" >&2; exit 1; }
+          [ "$count" -eq 31 ] || { echo "expected 31 files, found $count" >&2; ls "$RUNNER_TEMP/release
           gh release create "$TAG" "$RUNNER_TEMP"/release/* --draft \
             --title "TacetOS $VERSION" --notes "Draft, not public before the beta."
 
       - name: Read the files of the release back
         # GitHub may change a file name; every name and size must be ours.
         run: |
-          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' | sort > "$RUNNER_TEMP/online.txt"
-          (cd "$RUNNER_TEMP/release" && for f in *; do echo "$f $(stat -c %s "$f")"; done) | sort > "$RUNNER_TEMP/local.txt"
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' | sort > "$RUNNER
+          (cd "$RUNNER_TEMP/release" && for f in *; do echo "$f $(stat -c %s "$f")"; done) | sort > "$R
           diff "$RUNNER_TEMP/local.txt" "$RUNNER_TEMP/online.txt"
