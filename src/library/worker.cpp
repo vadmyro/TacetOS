@@ -36,6 +36,9 @@ LibraryWorker::LibraryWorker(const WorkerOptions &options, QObject *parent)
     qRegisterMetaType<ScanResult>();
     qRegisterMetaType<WriteResult>();
     qRegisterMetaType<SortReport>();
+    qRegisterMetaType<SortPlan>();
+    qRegisterMetaType<PlacingReport>();
+    qRegisterMetaType<RulesReport>();
     qRegisterMetaType<journal::Level>();
     if (!m_options.clock) {
         auto timer = std::make_shared<QElapsedTimer>();
@@ -147,15 +150,79 @@ quint64 LibraryWorker::requestTagWrite(const QString &absolutePath, const TagCha
 
 quint64 LibraryWorker::requestSort()
 {
+    return requestSortOf(std::nullopt);
+}
+
+quint64 LibraryWorker::requestSort(const QStringList &paths)
+{
+    return requestSortOf(paths);
+}
+
+quint64 LibraryWorker::requestSortOf(const std::optional<QStringList> &only)
+{
     return runJob(
-        [this](LibraryCache &cache, const QString &root) {
+        [this, only](LibraryCache &cache, const QString &root) {
             SortHooks hooks;
+            hooks.read = m_options.read;
             hooks.log = [this](bool warning, const QString &text) {
                 log(warning ? journal::Level::Warning : journal::Level::Info, text);
             };
-            const SortReport report = runSort(root, cache, hooks);
+            const SortReport report = runSort(root, cache, hooks, only);
             emit sortFinished(report);
             if (!report.refused())
+                requestScan(QStringLiteral("own"));
+        },
+        true);
+}
+
+quint64 LibraryWorker::requestPlan()
+{
+    return runJob([this](LibraryCache &cache, const QString &root) {
+        // A broken `Library.json` gives an empty plan: the sort would be refused anyway.
+        const LibrarySettings::LoadResult loaded = LibrarySettings::load(root);
+        SortPlan plan;
+        if (loaded.status != LibrarySettings::Status::Broken) {
+            plan = planSort(root, cache.tracks(areaName(Area::Inbox)), loaded.settings,
+                            ArtistTable::load(root));
+        }
+        emit planReady(plan);
+    });
+}
+
+quint64 LibraryWorker::requestPlacing(const QStringList &paths)
+{
+    return runJob(
+        [this, paths](LibraryCache &cache, const QString &root) {
+            SortHooks hooks;
+            hooks.read = m_options.read;
+            hooks.log = [this](bool warning, const QString &text) {
+                log(warning ? journal::Level::Warning : journal::Level::Info, text);
+            };
+            const PlacingReport report = runPlacing(root, cache, paths, hooks);
+            emit placingFinished(report);
+            if (!report.refused())
+                requestScan(QStringLiteral("own"));
+        },
+        true);
+}
+
+quint64 LibraryWorker::requestRulesChange(const RulesChange &change, const RulesHooks &hooks)
+{
+    return runJob(
+        [this, change, hooks](LibraryCache &cache, const QString &root) {
+            RulesHooks used = hooks;
+            if (!used.read)
+                used.read = m_options.read;
+            if (!used.log) {
+                used.log = [this](bool warning, const QString &text) {
+                    log(warning ? journal::Level::Warning : journal::Level::Info, text);
+                };
+            }
+            const RulesReport report = runRulesChange(root, cache, change, used);
+            emit rulesChangeFinished(report);
+            // A rename moved folders: the cache is brought up to date by a scan.
+            const bool renamed = change.kind == RulesKind::Rename && !change.previewOnly;
+            if (renamed && !report.refused())
                 requestScan(QStringLiteral("own"));
         },
         true);

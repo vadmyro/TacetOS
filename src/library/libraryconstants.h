@@ -36,6 +36,10 @@ inline constexpr int kTagValueMax = 1024;
 // Section 4.4: embedded cover art over this size counts as `none`.
 inline constexpr qint64 kArtMaxBytes = 16 * 1024 * 1024;
 
+// Library screens section 10.3.1: a folder renamed with a change of letter case only goes
+// through `<name>.tacetos-rename`, next to the folder.
+inline constexpr QLatin1String kRenameTemporarySuffix(".tacetos-rename");
+
 // Sections 4.3 and 5.1: between the values of Grouping in one field.
 inline constexpr QLatin1String kGroupingSeparator("; ");
 

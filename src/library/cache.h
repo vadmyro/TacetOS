@@ -105,6 +105,8 @@ public:
     // Reads for the screens.
     QString meta(const QString &key) const;
     int trackCount() const;
+    // The rows of these areas (`inbox`, `music`, `podcasts`, `audiobooks`).
+    int trackCount(const QStringList &areas) const;
     QList<CachedTrack> tracks(const QString &area = {}) const;
     std::optional<CachedTrack> track(const QString &path) const;
     QStringList categories(const QString &path) const;

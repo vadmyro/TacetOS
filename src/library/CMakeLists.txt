@@ -7,6 +7,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(TAGLIB REQUIRED IMPORTED_TARGET "taglib>=1.13")
 
 qt_add_library(tacet_library STATIC
+    artistfile.cpp
+    artistfile.h
     artisttable.cpp
     artisttable.h
     cache.cpp
@@ -19,14 +21,21 @@ qt_add_library(tacet_library STATIC
     libraryconstants.h
     location.cpp
     location.h
+    rulechanges.cpp
+    rulechanges.h
     rules.cpp
     rules.h
+    rulesjobs.cpp
+    rulesjobs.h
     settings.cpp
     settings.h
     skeleton.cpp
     skeleton.h
+    placing.cpp
+    placing.h
     sorting.cpp
     sorting.h
+    sortlayout.h
     tags.cpp
     tags.h
     tagwriter.cpp

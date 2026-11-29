@@ -6,6 +6,8 @@
 #include "cache.h"
 #include "journallevel.h"
 #include "libraryconstants.h"
+#include "placing.h"
+#include "rulesjobs.h"
 #include "sorting.h"
 #include "tagwriter.h"
 
@@ -17,6 +19,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 
 class QThread;
 
@@ -97,6 +100,25 @@ public:
     // `jobFinished` with false when the root was missing.
     quint64 requestSort();
 
+    // `library-screens.md` section 8.3: the same sort for the inbox tracks of `paths` only
+    // (paths relative to the root). The cleanup of the inbox and the skeleton are the same.
+    quint64 requestSort(const QStringList &paths);
+
+    // Section 8.1: `planSort` on the inbox as a job that is not exclusive. `planReady`
+    // follows (an empty plan when `Library.json` cannot be used), or only `jobFinished` with
+    // false when the root was missing.
+    quint64 requestPlan();
+
+    // Section 9: the exclusive job that places the tracks of `paths` again. `placingFinished`
+    // follows, then a scan with the reason `own` when it was not refused.
+    quint64 requestPlacing(const QStringList &paths);
+
+    // Sections 10.1, 10.3 and 10.4: a change of the genres, the languages or the categories
+    // as an exclusive job. `rulesChangeFinished` follows, then a scan with the reason `own`
+    // after a rename that moved folders; only `jobFinished` with false when the root was
+    // missing. `hooks` is for the tests (its `read` and `log` are the worker's when empty).
+    quint64 requestRulesChange(const RulesChange &change, const RulesHooks &hooks = {});
+
     // Section 7.3. From any thread. The running scan ends with `Stopped` after the file it is
     // reading, and the scans still queued are dropped.
     void stopScan();
@@ -114,6 +136,12 @@ signals:
     void tagsWritten(const QString &absolutePath, const tacetos::library::WriteResult &result);
     // The end of a sort, with what it did (`SortReport`). No file name goes to the journal.
     void sortFinished(const tacetos::library::SortReport &report);
+    // The answer of `requestPlan`.
+    void planReady(const tacetos::library::SortPlan &plan);
+    // The end of a placing, with what it did (`PlacingReport`). No file name goes to the journal.
+    void placingFinished(const tacetos::library::PlacingReport &report);
+    // The end of a rules job, with what it did. No name goes to the journal.
+    void rulesChangeFinished(const tacetos::library::RulesReport &report);
     // The root is missing: the library is `unavailable`. Sent when it becomes so.
     void folderMissing();
     // The root is back after `folderMissing`.
@@ -131,6 +159,7 @@ private:
         JobFunction run;
     };
 
+    quint64 requestSortOf(const std::optional<QStringList> &only);
     void processQueue();
     void wake();
     bool takeJobs(std::deque<Item> &jobs);
@@ -167,3 +196,6 @@ Q_DECLARE_METATYPE(tacetos::library::ScanPhase)
 Q_DECLARE_METATYPE(tacetos::library::ScanResult)
 Q_DECLARE_METATYPE(tacetos::library::WriteResult)
 Q_DECLARE_METATYPE(tacetos::library::SortReport)
+Q_DECLARE_METATYPE(tacetos::library::SortPlan)
+Q_DECLARE_METATYPE(tacetos::library::PlacingReport)
+Q_DECLARE_METATYPE(tacetos::library::RulesReport)

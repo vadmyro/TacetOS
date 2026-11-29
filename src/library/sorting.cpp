@@ -5,6 +5,7 @@
 
 #include "rules.h"
 #include "skeleton.h"
+#include "sortlayout.h"
 #include "walk.h"
 
 #include <QDir>
@@ -12,6 +13,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QSet>
 #include <algorithm>
 
 namespace tacetos::library {
@@ -30,92 +32,6 @@ const QStringList &coverNames()
 }
 
 const QString kCoverFile = QStringLiteral("cover.jpg");
-
-QString join(const QStringList &parts)
-{
-    QStringList kept;
-    for (const QString &part : parts) {
-        if (!part.isEmpty())
-            kept.append(part);
-    }
-    return kept.join(QLatin1Char('/'));
-}
-
-// What is in the folders of the destination, read once, plus what the plan adds. Folders are
-// found again whatever their letter case (Q8) and file names too (Q9).
-class Layout
-{
-public:
-    explicit Layout(const QString &root) : m_root(root) {}
-
-    // The name to use for the folder `name` under `parent` (relative, in its real case): the
-    // one that exists with the same letters, the first in the order of the names when
-    // several do, or `name` itself, remembered for the next file.
-    QString folder(const QString &parent, const QString &name)
-    {
-        Listing &list = listing(parent);
-        if (list.folders.contains(name))
-            return name;
-        const QString key = name.toCaseFolded();
-        for (const QString &known : std::as_const(list.folders)) {
-            if (known.toCaseFolded() == key)
-                return known;
-        }
-        list.folders.append(name);
-        return name;
-    }
-
-    // The name of the file under `dir` that `name` would collide with, empty when none.
-    QString takenFile(const QString &dir, const QString &name)
-    {
-        const Listing &list = listing(dir);
-        return list.files.value(name.toCaseFolded());
-    }
-
-    void addFile(const QString &dir, const QString &name)
-    {
-        Listing &list = listing(dir);
-        const QString key = name.toCaseFolded();
-        if (!list.files.contains(key))
-            list.files.insert(key, name);
-    }
-
-private:
-    struct Listing
-    {
-        QStringList folders;
-        QHash<QString, QString> files; // case folded name > name
-    };
-
-    Listing &listing(const QString &dir)
-    {
-        auto found = m_listings.find(dir);
-        if (found != m_listings.end())
-            return found.value();
-        Listing list;
-        const QFileInfoList entries = QDir(m_root + QLatin1Char('/') + dir)
-                                          .entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot |
-                                                             QDir::Hidden | QDir::System,
-                                                         QDir::NoSort);
-        QStringList names;
-        for (const QFileInfo &entry : entries)
-            names.append(entry.fileName());
-        std::sort(names.begin(), names.end());
-        for (const QString &name : std::as_const(names)) {
-            if (QFileInfo(m_root + QLatin1Char('/') + dir + QLatin1Char('/') + name).isDir()) {
-                list.folders.append(name);
-            } else {
-                const QString key = name.toCaseFolded();
-                if (!list.files.contains(key))
-                    list.files.insert(key, name);
-            }
-        }
-        return m_listings.insert(dir, list).value();
-    }
-
-    QString m_root;
-    QHash<QString, Listing> m_listings;
-};
 
 // Section 6.1: the place written in the path, relative to the inbox. The first folder is a
 // genre and the second a language, both exactly as in the lists, and the file comes after.
@@ -176,6 +92,18 @@ bool cleanFolder(const QString &path, bool top, Cleaning *cleaning)
     return audio;
 }
 
+} // namespace
+
+QString joinPath(const QStringList &parts)
+{
+    QStringList kept;
+    for (const QString &part : parts) {
+        if (!part.isEmpty())
+            kept.append(part);
+    }
+    return kept.join(QLatin1Char('/'));
+}
+
 // Section 10: when the album folder has no `cover.jpg`, the first of the seven names found
 // in the folder the file came from (letter case matters) is copied there.
 bool copyCover(const QString &sourceFolder, const QString &albumFolder)
@@ -191,8 +119,6 @@ bool copyCover(const QString &sourceFolder, const QString &albumFolder)
     }
     return false;
 }
-
-} // namespace
 
 QString unsortedReasonName(UnsortedReason reason)
 {
@@ -248,28 +174,29 @@ SortPlan planSort(const QString &root, const QList<CachedTrack> &inbox,
                 }
                 place = found.place;
             }
-            base = join({areaFolder(Area::Music), place->genre, place->language});
+            base = joinPath({areaFolder(Area::Music), place->genre, place->language});
         }
 
         const QString artist =
             layout.folder(base, artistFolder(info.albumArtist, info.artist, namingTable));
-        const QString artistPath = join({base, artist});
+        const QString artistPath = joinPath({base, artist});
         const QString album = layout.folder(artistPath, albumFolder(info.album));
-        const QString albumPath = join({artistPath, album});
+        const QString albumPath = joinPath({artistPath, album});
         const QString name = trackFileName(info.title, info.track, info.disc, parts.last());
 
         const QString taken = layout.takenFile(albumPath, name);
         if (!taken.isEmpty()) {
-            plan.duplicates.append({track.path, join({albumPath, taken})});
+            plan.duplicates.append({track.path, joinPath({albumPath, taken})});
             continue;
         }
         layout.addFile(albumPath, name);
-        plan.moves.append({track.path, join({albumPath, name}), audiobook});
+        plan.moves.append({track.path, joinPath({albumPath, name}), audiobook});
     }
     return plan;
 }
 
-SortReport runSort(const QString &root, LibraryCache &cache, const SortHooks &hooks)
+SortReport runSort(const QString &root, LibraryCache &cache, const SortHooks &hooks,
+                   const std::optional<QStringList> &only)
 {
     QElapsedTimer timer;
     timer.start();
@@ -312,7 +239,13 @@ SortReport runSort(const QString &root, LibraryCache &cache, const SortHooks &ho
         return refuse(QStringLiteral("cache"), updated.error);
 
     const ArtistTable table = ArtistTable::load(root);
-    const SortPlan plan = planSort(root, cache.tracks(areaName(Area::Inbox)), settings, table);
+    QList<CachedTrack> inbox = cache.tracks(areaName(Area::Inbox));
+    if (only) {
+        const QSet<QString> wanted(only->begin(), only->end());
+        inbox.removeIf(
+            [&wanted](const CachedTrack &track) { return !wanted.contains(track.path); });
+    }
+    const SortPlan plan = planSort(root, inbox, settings, table);
 
     const QDir rootDir(root);
     for (const SortMove &move : plan.moves) {

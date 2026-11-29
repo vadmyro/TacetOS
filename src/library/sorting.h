@@ -11,6 +11,7 @@
 #include <QString>
 #include <QStringList>
 #include <functional>
+#include <optional>
 
 // The sort of the inbox (docs/specs/library-rules.md sections 2, 6.1, 8, 10 and 11, with
 // the choices of D66): a plan that only reads, then the moves, the cover art and the
@@ -101,6 +102,11 @@ struct SortHooks
 // brought up to date, the plan, the moves, the cover art, the cleanup of the inbox and the
 // skeleton again. The caller asks for the scan that follows (reason `own`). A broken
 // `Library.json` or a root that is not a folder refuses the sort and changes nothing.
-SortReport runSort(const QString &root, LibraryCache &cache, const SortHooks &hooks = {});
+//
+// With `only` (screens section 8.3), the plan is made for the inbox tracks whose path is in
+// the list, those only: the rest of the inbox is not touched by the moves. The cover art, the
+// cleanup of the inbox and the skeleton are the same.
+SortReport runSort(const QString &root, LibraryCache &cache, const SortHooks &hooks = {},
+                   const std::optional<QStringList> &only = std::nullopt);
 
 } // namespace tacetos::library

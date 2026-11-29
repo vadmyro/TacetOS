@@ -335,6 +335,20 @@ int LibraryCache::trackCount() const
     return 0;
 }
 
+int LibraryCache::trackCount(const QStringList &areas) const
+{
+    if (!m_open || areas.isEmpty())
+        return 0;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    const QString marks = QStringList(areas.size(), QStringLiteral("?")).join(QLatin1Char(','));
+    query.prepare(QStringLiteral("SELECT COUNT(*) FROM tracks WHERE area IN (%1)").arg(marks));
+    for (const QString &area : areas)
+        query.addBindValue(area);
+    if (query.exec() && query.next())
+        return query.value(0).toInt();
+    return 0;
+}
+
 QList<CachedTrack> LibraryCache::tracks(const QString &area) const
 {
     QList<CachedTrack> rows;
