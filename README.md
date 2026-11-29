@@ -51,7 +51,7 @@
 | Test devices | Disk image test devices, privileged helper | ✅ 6/6 |
 | **v0.2** | Install and reset wizard | ✅ 12/12 |
 | **v0.3** | TacetOS firmware | ✅ 12/12 |
-| **v0.4** | Music library and sync | ⏳ 0/13 |
+| **v0.4** | Music library and sync | ⏳ 1/13 |
 | **v0.5** | Settings, fonts, menus | ⏳ 0/8 |
 | **v0.6** | Themes | ⏳ 0/11 |
 | **v0.7** | Translations | ⏳ 0/3 |
@@ -62,7 +62,7 @@
 ### Now: Music library and sync
 
 - [ ] Library scan, tags and a local cache
-- [ ] Sorting rules from the spec, with reference tests
+- [x] Sorting rules from the spec, with reference tests
 - [ ] Rules editable in the app: genres, languages, artists
 - [ ] Library view: cover art, list, tag editing, "to sort" queue
 - [ ] Drag-and-drop playlists, compatible `.m3u8`, smart playlists, playlist folders
