@@ -64,7 +64,19 @@ if ($needPython) { Missing 'Python 3 (tests, and the Qt installer)' } else { Ok 
 $needGit = -not (Has 'git')
 if ($needGit) { Missing 'Git' } else { Ok 'Git' }
 
-if (-not ($needCompiler -or $needCMake -or $needQt -or $needPython -or $needGit)) {
+$needFFmpeg = -not (Has 'ffmpeg')
+if ($needFFmpeg) { Missing 'ffmpeg (test files)' } else { Ok 'ffmpeg (test files)' }
+
+# TagLib has no winget package. Until the Windows build comes back (v0.8), this
+# script only checks that pkg-config finds it, and installs nothing for it.
+$needTagLib = $true
+if (Has 'pkg-config') {
+    & pkg-config --exists taglib
+    if ($LASTEXITCODE -eq 0) { $needTagLib = $false }
+}
+if ($needTagLib) { Missing 'TagLib (tags of the music library), not installed by this script' } else { Ok 'TagLib (tags of the music library)' }
+
+if (-not ($needCompiler -or $needCMake -or $needQt -or $needPython -or $needGit -or $needFFmpeg -or $needTagLib)) {
     Write-Host ''
     Write-Host 'Everything is there. Build with:'
     Write-Host "  cmake --preset debug -DCMAKE_PREFIX_PATH=`"$qtPrefix`""
@@ -76,12 +88,14 @@ $packages = @()
 if ($needCMake) { $packages += 'Kitware.CMake' }
 if ($needPython) { $packages += 'Python.Python.3.12' }
 if ($needGit) { $packages += 'Git.Git' }
+if ($needFFmpeg) { $packages += 'Gyan.FFmpeg' }
 
 if ($Check) {
     Write-Host ''
     if ($needCompiler) { Write-Host 'Would install with winget: Microsoft.VisualStudio.2022.BuildTools (C++ workload)' }
     if ($packages) { Write-Host "Would install with winget: $($packages -join ' ')" }
     if ($needQt) { Write-Host "Would install Qt $QtFallback for this user in $QtDir" }
+    if ($needTagLib) { Write-Host 'TagLib: to install by hand, with a taglib.pc that pkg-config finds' }
     exit 1
 }
 
@@ -112,6 +126,11 @@ if ($needQt) {
     & (Join-Path $venv 'Scripts\pip.exe') install --quiet --upgrade aqtinstall
     & (Join-Path $venv 'Scripts\aqt.exe') install-qt windows desktop $QtFallback win64_msvc2022_64 --outputdir $QtDir
     $qtPrefix = Join-Path $QtDir "$QtFallback\msvc2022_64"
+}
+
+if ($needTagLib) {
+    Write-Host ''
+    Write-Host 'TagLib is still missing: install it by hand, with a taglib.pc that pkg-config finds.'
 }
 
 Write-Host ''

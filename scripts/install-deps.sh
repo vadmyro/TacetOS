@@ -52,7 +52,7 @@ esac
 
 # --- What is there --------------------------------------------------------
 
-need_compiler=0 need_cmake=0 need_qt=0 need_qt_fallback=0 need_udev=0 need_python=0 need_git=0
+need_compiler=0 need_cmake=0 need_qt=0 need_qt_fallback=0 need_udev=0 need_python=0 need_git=0 need_taglib=0 need_ffmpeg=0
 
 say "Checking the build tools:"
 
@@ -130,6 +130,13 @@ fi
 if command -v python3 >/dev/null; then ok "Python 3 (tests)"; else missing "Python 3 (tests)"; need_python=1; fi
 if command -v git >/dev/null; then ok "Git"; else missing "Git"; need_git=1; fi
 
+if command -v pkg-config >/dev/null && pkg-config --exists taglib; then
+    ok "TagLib (tags of the music library)"
+else
+    missing "TagLib (tags of the music library)"; need_taglib=1
+fi
+if command -v ffmpeg >/dev/null; then ok "ffmpeg (test files)"; else missing "ffmpeg (test files)"; need_ffmpeg=1; fi
+
 # --- What to install --------------------------------------------------------
 
 pkgs=()
@@ -142,7 +149,9 @@ case "$pm" in
         [ $need_qt = 1 ] && add qt6-qtbase-devel qt6-qtsvg-devel
         [ $need_udev = 1 ] && add systemd-devel pkgconf-pkg-config
         [ $need_python = 1 ] && add python3
-        [ $need_git = 1 ] && add git ;;
+        [ $need_git = 1 ] && add git
+        [ $need_taglib = 1 ] && add taglib-devel pkgconf-pkg-config
+        [ $need_ffmpeg = 1 ] && add ffmpeg-free ;;
     apt)
         [ $need_compiler = 1 ] && add g++ make
         [ $need_cmake = 1 ] && add cmake
@@ -150,22 +159,28 @@ case "$pm" in
         [ $need_qt_fallback = 1 ] && add python3-venv libgl-dev libxkbcommon-dev
         [ $need_udev = 1 ] && add libudev-dev pkg-config
         [ $need_python = 1 ] && add python3
-        [ $need_git = 1 ] && add git ;;
+        [ $need_git = 1 ] && add git
+        [ $need_taglib = 1 ] && add libtag1-dev pkg-config
+        [ $need_ffmpeg = 1 ] && add ffmpeg ;;
     pacman)
         [ $need_compiler = 1 ] && add gcc make
         [ $need_cmake = 1 ] && add cmake
         [ $need_qt = 1 ] && add qt6-base qt6-svg
         [ $need_udev = 1 ] && add systemd-libs pkgconf
         [ $need_python = 1 ] && add python
-        [ $need_git = 1 ] && add git ;;
+        [ $need_git = 1 ] && add git
+        [ $need_taglib = 1 ] && add taglib pkgconf
+        [ $need_ffmpeg = 1 ] && add ffmpeg ;;
     brew)
         [ $need_cmake = 1 ] && add cmake
         [ $need_qt = 1 ] && add qt
         [ $need_python = 1 ] && add python
-        [ $need_git = 1 ] && add git ;;
+        [ $need_git = 1 ] && add git
+        [ $need_taglib = 1 ] && add taglib pkgconf
+        [ $need_ffmpeg = 1 ] && add ffmpeg ;;
 esac
 
-any_missing=$((need_compiler + need_cmake + need_qt + need_qt_fallback + need_udev + need_python + need_git))
+any_missing=$((need_compiler + need_cmake + need_qt + need_qt_fallback + need_udev + need_python + need_git + need_taglib + need_ffmpeg))
 
 if [ $any_missing = 0 ]; then
     say ""
