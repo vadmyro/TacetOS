@@ -64,6 +64,16 @@ qt_add_executable(tst_library_artisttable tst_library_artisttable.cpp)
 target_link_libraries(tst_library_artisttable PRIVATE tacet_library Qt6::Test)
 add_test(NAME tst_library_artisttable COMMAND tst_library_artisttable)
 
+# "Artist file" and "Rule changes" of docs/specs/library-screens.md section 15: bytes and
+# folders made in a QTemporaryDir.
+qt_add_executable(tst_library_artistfile tst_library_artistfile.cpp)
+target_link_libraries(tst_library_artistfile PRIVATE tacet_library Qt6::Test)
+add_test(NAME tst_library_artistfile COMMAND tst_library_artistfile)
+
+qt_add_executable(tst_library_rulechanges tst_library_rulechanges.cpp)
+target_link_libraries(tst_library_rulechanges PRIVATE tacet_library Qt6::Test)
+add_test(NAME tst_library_rulechanges COMMAND tst_library_rulechanges)
+
 # "Sorting" of docs/specs/library-rules.md sections 2, 6.1, 8, 10 and 11: the plan and the
 # sort itself, on files made in a QTemporaryDir.
 qt_add_executable(tst_library_sorting tst_library_sorting.cpp)
@@ -80,3 +90,13 @@ target_compile_definitions(tst_library_reference PRIVATE
     TACETOS_SPECS_DIR="${PROJECT_SOURCE_DIR}/docs/specs")
 add_test(NAME library_reference COMMAND tst_library_reference)
 set_tests_properties(library_reference PROPERTIES SKIP_RETURN_CODE 77)
+
+# "Placing" and "Sort of some paths" of docs/specs/library-screens.md sections 8 and 9.
+qt_add_executable(tst_library_placing tst_library_placing.cpp)
+target_link_libraries(tst_library_placing PRIVATE tacet_library Qt6::Test)
+add_test(NAME tst_library_placing COMMAND tst_library_placing)
+
+# "Rules jobs" of docs/specs/library-screens.md sections 10.1, 10.3 and 10.4.
+qt_add_executable(tst_library_rulesjobs tst_library_rulesjobs.cpp)
+target_link_libraries(tst_library_rulesjobs PRIVATE tacet_library Qt6::Test)
+add_test(NAME tst_library_rulesjobs COMMAND tst_library_rulesjobs)
