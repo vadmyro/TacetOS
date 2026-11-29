@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QFile>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -127,7 +128,8 @@ void TestMainWindow::opens()
     window->show();
     QVERIFY(QTest::qWaitForWindowExposed(window.get()));
     QVERIFY(window->isVisible());
-    QCOMPARE(window->centralWidget(), static_cast<QWidget *>(window->homeScreen()));
+    // The home screen is the first page of the window (library screens section 2).
+    QCOMPARE(window->pages()->widget(0), static_cast<QWidget *>(window->homeScreen()));
 }
 
 void TestMainWindow::hasAppIcon()

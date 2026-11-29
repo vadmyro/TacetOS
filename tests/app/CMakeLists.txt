@@ -123,3 +123,17 @@ target_compile_definitions(tst_health PRIVATE
 
 add_test(NAME tst_health COMMAND tst_health)
 set_tests_properties(tst_health PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The main window with its sidebar and the pages of the library, on a data folder of the test.
+qt_add_executable(tst_librarywindow tst_librarywindow.cpp)
+target_link_libraries(tst_librarywindow PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_librarywindow COMMAND tst_librarywindow)
+set_tests_properties(tst_librarywindow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Rules page of the library, on a data folder and a library folder of the test.
+qt_add_executable(tst_rulespage tst_rulespage.cpp)
+target_link_libraries(tst_rulespage PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_rulespage COMMAND tst_rulespage)
+set_tests_properties(tst_rulespage PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
