@@ -224,7 +224,7 @@ The journal is the list of what the app saw and did, kept so that a problem can 
 |---|---|
 | `time` | UTC, ISO 8601, to the millisecond, with a `Z`: `2026-11-10T14:03:22.481Z` |
 | `level` | `info`, `warning` or `error` |
-| `domain` | Where it comes from: `usb` (the USB list), `disk` (disks, volumes, marker files), `merge` (the decision of section 8 of `detection.md`), `op` (operations), `app` (everything else: start, stop, the journal itself) |
+| `domain` | Where it comes from: `usb` (the USB list), `disk` (disks, volumes, marker files), `merge` (the decision of section 8 of `detection.md`), `op` (operations), `library` (the music library, `library.md` section 10), `app` (everything else: start, stop, the journal itself) |
 | `port` | The port path of the iPod it is about, or none |
 | `text` | One line of English |
 
@@ -287,7 +287,7 @@ Kept in the one file of constants of the device module (the ones of the journal 
 | `JOURNAL_FILES` | 3 (the current one and two old ones) | 3.4 |
 | Time format of an entry | `yyyy-MM-ddTHH:mm:ss.zzzZ`, UTC | 3.1 |
 | Levels | `info`, `warning`, `error` | 3.1 |
-| Domains | `usb`, `disk`, `merge`, `op`, `app` | 3.1 |
+| Domains | `usb`, `disk`, `merge`, `op`, `library`, `app` | 3.1 |
 
 ## 5. What the tests need
 

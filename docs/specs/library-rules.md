@@ -29,7 +29,7 @@ The library holds these entries, all created when missing:
 
 **Languages** (7, in this order): `FR`, `US`, `UK`, `DE`, `ES`, `IT`, `Other`.
 
-In the reference both lists are fixed. In TacetOS they are settings, with these values as the defaults.
+In the reference both lists are fixed. In TacetOS they are settings of the library, with these values as the defaults (`library.md` section 9).
 
 **Folder skeleton.** At the start of every run, and again at the end, the reference creates `To Add/<Genre>/<Language>/` for all 70 pairs and `Music/<Genre>/` for the 10 genres. Language folders inside `Music/` are created only when a file needs them. The cleanup in section 10 removes empty inbox folders, which is why the skeleton is created a second time.
 
@@ -49,6 +49,7 @@ Every regular file under the inbox, at any depth, whose extension is one of the 
 - Other files are left alone: `m4b`, `mp4`, `mka`, `txt`, `jpg`, `m3u8`, `cue`, files with no extension, and names such as `x.mp3.part`.
 - A folder named like an audio file (`dir.mp3`) is not a file. The audio files inside it are sorted normally.
 - Hidden files count. A file named exactly `.mp3` is sorted.
+- In TacetOS, `m4b` files are sorted too, into `Audiobooks/` (Q19).
 - The reference handles files in directory order, which is not defined. This only matters for duplicates (section 8).
 
 ## 5. Tags
@@ -143,25 +144,36 @@ The folder name uses the **main artist**, so a guest never gets a folder. It is 
 
 Nothing else is cut: `&`, `x` and `with` stay in the folder name (they only matter for the table lookup in section 6.3).
 
-| Artist tag | Folder |
-|---|---|
-| `Artist feat. X` | `Artist` |
-| `Artist (ft. X)` | `Artist` |
-| `Artist [feat X]` | `Artist` |
-| `Artist Featuring X` | `Artist` |
-| `Artist FT. X` | `Artist` |
-| `Artist (feat. B) & C` | `Artist` |
-| `Artist  feat. Spaces` (two spaces) | `Artist` |
-| `Tyler, The Creator` | `Tyler` |
-| `Earth, Wind & Fire` | `Earth` |
-| `A; B` | `A` |
-| `Big Feat Band` | `Big` |
-| `Daft Punk` | `Daft Punk` |
-| `Artist ft` | `Artist ft` |
-| `Artist & Bob` | `Artist & Bob` |
-| `Artist x Bob` | `Artist x Bob` |
-| `feat. Leading` | `feat. Leading` |
-| `Solo (Live)` | `Solo (Live)` |
+**In TacetOS** (D66) the two cuts change:
+
+1. The first cut needs a dot or a bracket. It matches one or more spaces, then either `feat.`, `ft.` or `featuring` (with an optional `.`), or `(` or `[` followed by `feat`, `ft` or `featuring` with an optional `.`, and then a space, all in any letter case (Q7).
+2. The second cut is skipped when the text left after the first cut is a line of the artist table, compared as in section 6.3 (Q6).
+
+The **TacetOS** column below gives the result with these rules, where `Tyler, The Creator` is a line of the table and `Earth, Wind & Fire` is not.
+
+| Artist tag | Folder | TacetOS |
+|---|---|---|
+| `Artist feat. X` | `Artist` | same |
+| `Artist (ft. X)` | `Artist` | same |
+| `Artist [feat X]` | `Artist` | same |
+| `Artist Featuring X` | `Artist` | same |
+| `Artist FT. X` | `Artist` | same |
+| `Artist feat X` (no dot) | `Artist` | `Artist feat X` |
+| `Artist (feat. B) & C` | `Artist` | same |
+| `Artist  feat. Spaces` (two spaces) | `Artist` | same |
+| `Tyler, The Creator` | `Tyler` | `Tyler, The Creator` |
+| `Tyler, The Creator feat. X` | `Tyler` | `Tyler, The Creator` |
+| `Earth, Wind & Fire` | `Earth` | same |
+| `A; B` | `A` | same |
+| `Big Feat Band` | `Big` | `Big Feat Band` |
+| `Daft Punk` | `Daft Punk` | same |
+| `Artist ft` | `Artist ft` | same |
+| `Artist & Bob` | `Artist & Bob` | same |
+| `Artist x Bob` | `Artist x Bob` | same |
+| `feat. Leading` | `feat. Leading` | same |
+| `Solo (Live)` | `Solo (Live)` | same |
+
+The first name of section 6.3 starts from this main artist, so in TacetOS `Big Feat Band` is looked up as `Big Feat Band`, not `Big`.
 
 The result goes through the cleaning of section 9. An empty artist tag gives `Unknown Artist`, and an empty album tag gives `Unknown Album`. The two default names are applied before the cleaning (Q10).
 
@@ -269,17 +281,17 @@ Empty folders are copied too, so the 10 genre folders appear on the device even 
 
 ## 13. Known quirks and what to do in TacetOS
 
-The reference has the oddities below. Each was seen on a real run. **Keep** means TacetOS reproduces it, **Fix** means TacetOS does better and the matching test records the fixed result, **Decide** means the author chooses before the library code is written.
+The reference has the oddities below. Each was seen on a real run. **Keep** means TacetOS reproduces it, **Fix** means TacetOS does better and the matching test records the fixed result. All of them were settled by the author (D66).
 
-| # | Behaviour | Proposed |
+| # | Behaviour | TacetOS (D66) |
 |---|---|---|
 | Q1 | Tags in `ogg`, `oga` and `opus` files are never read. They are stored per stream and the reference only looks at the file level. Such a file gets `Unknown Artist/Unknown Album` and its file name as the title, or stays unsorted | Fix: read stream tags |
 | Q2 | Normalisation turns every character with no ASCII form into `?`, so two different names in a non-Latin script of the same length are equal. A Japanese artist not in the table was filed under another one | Fix: remove accents only, compare all other characters as they are |
 | Q3 | The result depends on the locale. In the `C` locale every accented letter becomes `?` too (so `1plike140` no longer matches `1PLIKÉ140`), and the 100-character cut counts bytes and can leave an invalid character | Fix: never depend on the locale |
 | Q4 | The inbox folder for `R&B` is created as `RB`: the shell treats `&` as a placeholder in the text it builds (seen with bash 5.3) | Fix: create `R&B` |
 | Q5 | Files are handled in directory order, so the file kept among duplicates is not predictable | Fix: sort by full path |
-| Q6 | An artist name with a comma is cut there: `Tyler, The Creator` goes to `Tyler`, `Earth, Wind & Fire` to `Earth` | Decide |
-| Q7 | `feat` is found inside a name: `Big Feat Band` goes to `Big` | Decide: require a dot or a bracket |
+| Q6 | An artist name with a comma is cut there: `Tyler, The Creator` goes to `Tyler`, `Earth, Wind & Fire` to `Earth` | Fix: no cut when the text left after the `feat` cut is a line of the artist table (section 7) |
+| Q7 | `feat` is found inside a name: `Big Feat Band` goes to `Big` | Fix: cut only on `feat.`, `ft.`, `featuring`, or `feat` and `ft` right after `(` or `[` (section 7) |
 | Q8 | `NOVA` and `Nova` make two folders, which collide on a case-insensitive file system such as FAT32 | Fix: reuse an existing folder whatever its letter case |
 | Q9 | `Song.mp3` and `song.mp3` are different on the computer and the same on the device | Fix: compare names without regard to case |
 | Q10 | A title, album or artist that cleans to nothing is not replaced by its default. Files named `.mp3`, or placed one folder too high, appear | Fix: apply the defaults after cleaning |
@@ -291,7 +303,7 @@ The reference has the oddities below. Each was seen on a real run. **Keep** mean
 | Q16 | A disc number is ignored when there is no track number | Keep |
 | Q17 | A duplicate stays in the inbox and is reported at every run | Keep |
 | Q18 | Pictures in a folder are deleted when the folder has no audio of its own, even if a subfolder still holds unsorted audio | Fix: only delete when nothing below holds audio |
-| Q19 | `m4b` (audiobooks) is not in the extension list | Decide |
+| Q19 | `m4b` (audiobooks) is not in the extension list | Fix: an `m4b` in the inbox goes to `Audiobooks/<Artist folder>/<Album folder>/<File name>`, with the names of sections 7 and 9 and no genre or language. The artist table is not used, and an empty artist gives `Unknown Artist` |
 | Q20 | Files are compared by size and time only. A newer file edited on the device is replaced by an older computer file if the times differ | Keep |
-| Q21 | Empty genre folders are copied to the device | Decide |
+| Q21 | Empty genre folders are copied to the device | Keep: they are ready to receive files |
 | Q22 | The eject message is printed even when unmounting failed | Fix: report the error |

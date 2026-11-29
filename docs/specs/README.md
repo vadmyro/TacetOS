@@ -11,6 +11,7 @@ Precise rules the code must follow (library sorting, install flow...), written b
 - [install-wizard.md](install-wizard.md): the steps of an install and an uninstall, the backups, the resume after a cut, the report
 - [install-screens.md](install-screens.md): the screens of the wizard: the window, the paths, the checks, the erase, the DFU guide, the report
 - [library-rules.md](library-rules.md): how music is sorted and copied
+- [library.md](library.md): the library folder, the files and tags read and written, the cache, the scan in the background, the watch on the folder, the settings of the library
 - [theme-format.md](theme-format.md): how a theme is written
 - [firmware-branding.md](firmware-branding.md): where the firmware base shows its name or logo and how each place is fixed, the plugins kept, the firmware folder of the Classic
 - [update-channel.md](update-channel.md): the releases, the index of the packages, the address of the channel, the versions, the download and the update of the firmware from the home screen
