@@ -11,6 +11,10 @@ if(Python3_Interpreter_FOUND)
             --reference-dir ${CMAKE_CURRENT_SOURCE_DIR})
     # The script exits with 77 when ffmpeg is missing: CTest reports "skipped".
     set_tests_properties(fixtures_reference PROPERTIES SKIP_RETURN_CODE 77)
+    # The second set, for the tests of the library module.
+    add_test(NAME fixtures_extra
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_extra.py)
+    set_tests_properties(fixtures_extra PROPERTIES SKIP_RETURN_CODE 77)
 else()
     message(STATUS "python3 not found: the fixtures test is not built")
 endif()

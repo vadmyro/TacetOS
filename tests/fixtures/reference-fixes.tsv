@@ -1,0 +1,22 @@
+# One difference from the reference per line, four fields separated by tabs:
+# list (device or inbox), the reference line, the TacetOS line, the quirk of section 13 of docs/specs/library-rules.md.
+# An empty reference line is a line TacetOS adds, an empty TacetOS line a line it no longer writes.
+device	Music/Electro/UK/nova kell/		Q8
+device	Music/Electro/UK/nova kell/Orbits Remixed/	Music/Electro/UK/Nova Kell/Orbits Remixed/	Q8
+device	Music/Electro/UK/nova kell/Orbits Remixed/01 - Launch (Ida Rowe Remix).flac	Music/Electro/UK/Nova Kell/Orbits Remixed/01 - Launch (Ida Rowe Remix).flac	Q8
+device	Music/Electro/UK/nova kell/Orbits Remixed/2-01 - Drift (Night Version).flac	Music/Electro/UK/Nova Kell/Orbits Remixed/2-01 - Drift (Night Version).flac	Q8
+device		Music/Electro/UK/Nova Kell/Orbits/04 - Apogee.ogg	Q1
+device		Music/OST/Other/Various Artists/Test Card Vol. 1/04 - Closing.ogg	Q1
+device		Music/Other/Other/	Q1
+device		Music/Other/Other/Björn Åkesson/	Q1
+device		Music/Other/Other/Björn Åkesson/Skymning/	Q1
+device		Music/Other/Other/Björn Åkesson/Skymning/01 - Älvdans.ogg	Q1
+device		Music/Other/Other/Björn Åkesson/Skymning/02 - Höstljus.ogg	Q1
+device		Music/Other/Other/Björn Åkesson/Skymning/03 - Ørsted.ogg	Q1
+device		Music/Rock/US/Pilot_Copilot/Black Box/02 - A very long title A very long title A very long title A very long title A very long title end.ogg	Q1
+inbox	Björn Åkesson/Skymning/01 Älvdans.ogg		Q1
+inbox	Björn Åkesson/Skymning/02 Höstljus.ogg		Q1
+inbox	Björn Åkesson/Skymning/03 Ørsted.ogg		Q1
+inbox	Nova Kell/Orbits/04 Apogee.ogg		Q1
+inbox	Pilot-Copilot/Black Box/02 A very long title A very long title A very long title A very long title A very long title end.ogg		Q1
+inbox	Various Artists/Test Card Vol. 1/04 Closing.ogg		Q1
