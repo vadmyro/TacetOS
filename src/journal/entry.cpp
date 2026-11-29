@@ -66,6 +66,8 @@ QLatin1String domainName(Domain domain)
         return QLatin1String("merge");
     case Domain::Op:
         return QLatin1String("op");
+    case Domain::Library:
+        return QLatin1String("library");
     case Domain::App:
         return QLatin1String("app");
     }
