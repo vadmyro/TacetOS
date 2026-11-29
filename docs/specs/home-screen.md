@@ -23,7 +23,7 @@ Style: light and sober, in the spirit of a music player of the 2000s, nothing ta
 
 - **Header**: 56 px high, the `window` colour, a 1 px `border` line under it. On the left, the mark of the logo (`docs/assets/logo/mark.svg` in light, `mark-white.svg` in dark) 24 px high, 10 px of space, then "TacetOS" in the title style. On the right, the Refresh button (secondary style). Side margins 24 px.
 - **Body**: a vertical scroll area, no frame, the `window` colour. The cards are in one column, 12 px apart, with 24 px of margin around them. The column is at most 720 px wide and centred in the window, so the cards do not stretch on a wide screen. The scroll bar shows only when the cards do not fit.
-- The window keeps its minimum size of 800 x 560 px.
+- The window keeps its minimum size of 800 x 560 px. Since v0.4 this screen is the iPods page of the main window, next to the library, and the size of the window is in `library-screens.md` section 2.
 
 ## 2. How many iPods
 
