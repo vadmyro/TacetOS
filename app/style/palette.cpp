@@ -164,6 +164,42 @@ QProgressBar#spaceBar::chunk, QProgressBar#busyBar::chunk {
     background: %6;
     border-radius: 3px;
 }
+QWidget[role="sidebar"] {
+    background: %1;
+    border: none;
+    border-right: 1px solid %5;
+}
+QPushButton[role="sidebar-item"] {
+    background: transparent;
+    border: none;
+    border-left: 3px solid transparent;
+    border-radius: 0;
+    padding: 0;
+    text-align: left;
+}
+QPushButton[role="sidebar-item"]:hover {
+    background: %5;
+}
+QPushButton[role="sidebar-item"]:checked {
+    background: %2;
+    border-left: 3px solid %6;
+}
+QPushButton[role="link"] {
+    background: transparent;
+    border: none;
+    color: %3;
+    padding: 0;
+    text-decoration: underline;
+}
+QProgressBar#scanBar {
+    background: %5;
+    border: none;
+    border-radius: 2px;
+}
+QProgressBar#scanBar::chunk {
+    background: %6;
+    border-radius: 2px;
+}
 QProgressBar#bigProgressBar {
     background: %5;
     border: none;

@@ -74,7 +74,7 @@ HomeScreen::HomeScreen(QWidget *parent) : QWidget(parent)
     root->setSpacing(0);
 
     // Header (section 1).
-    auto *header = new QFrame(this);
+    auto *header = header_ = new QFrame(this);
     header->setObjectName(QStringLiteral("header"));
     header->setProperty("role", QStringLiteral("header"));
     header->setAttribute(Qt::WA_StyledBackground);

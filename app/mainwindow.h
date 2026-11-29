@@ -22,11 +22,20 @@
 #include <memory>
 
 class QCloseEvent;
+class QEvent;
+class QPushButton;
+class QStackedWidget;
 
 namespace tacetos {
 
 class HealthWatcher;
 class HomeScreen;
+class LibraryController;
+class LibraryEmpty;
+class RulesPage;
+class LibraryFrame;
+class LibrarySidebar;
+enum class MainPage;
 class UpdateWatcher;
 
 // Opens a folder in the file manager of the system. The window is given one so that a test
@@ -79,6 +88,24 @@ public:
     // with its data folder; without it nothing is read.
     void attachHealth(const QString &dataFolder);
     HealthWatcher *healthWatcher() const { return health_.get(); }
+    // Library screens section 2.1: the library of the music folder in the pages of the window.
+    // The real app calls this with its data folder; a test gives its own. Without it the
+    // sidebar shows iPods only.
+    void attachLibrary(const QString &dataFolder);
+    LibraryController *library() const { return library_.get(); }
+    LibrarySidebar *sidebar() const { return sidebar_; }
+    QStackedWidget *pages() const { return pages_; }
+    LibraryEmpty *libraryEmpty() const { return libraryEmpty_; }
+    RulesPage *rulesPage() const { return rulesPage_; }
+    // The page of each entry of the sidebar, and its header button (none on Rules).
+    QWidget *pageWidget(MainPage page) const;
+    QPushButton *headerButton(MainPage page) const;
+    LibraryFrame *libraryFrame(MainPage page) const;
+    MainPage currentPage() const;
+    // Shows a page, unless it is off (no library, or a library not ready).
+    void showPage(MainPage page);
+    // F5: Refresh on iPods, Rescan on Library and To sort.
+    void refreshCurrentPage();
     // Section 1.3: why the app cannot quit now, empty when it can.
     QString quitRefusal() const;
     // Update section 8: a wizard flow reached `finish`, so detection reads the iPods again.
@@ -89,9 +116,11 @@ signals:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     void showWizardState(const QString &port);
+    void showLibraryState();
     // Builds the screen and the journal, then the device part when there is a source.
     void setup();
     void wire(device::DeviceSource *source, const device::Clock *clock,
@@ -104,6 +133,16 @@ private:
     void startAndOpen(device::OperationKind kind, const QString &port);
 
     HomeScreen *home_ = nullptr;
+    LibrarySidebar *sidebar_ = nullptr;
+    QStackedWidget *pages_ = nullptr;
+    LibraryFrame *libraryFrame_ = nullptr;
+    LibraryFrame *toSortFrame_ = nullptr;
+    LibraryFrame *rulesFrame_ = nullptr;
+    LibraryEmpty *libraryEmpty_ = nullptr;
+    RulesPage *rulesPage_ = nullptr;
+    // The header button of Library and To sort, made by `attachLibrary`.
+    QPushButton *rescan_ = nullptr;
+    QStackedWidget *libraryBody_ = nullptr;
     OpenFolderFunction open_;
     QList<device::Model> models_;
     // What the real app made for itself (empty when a test gave its own), then the parts in the
@@ -125,6 +164,8 @@ private:
     // It holds a pointer to the journal.
     std::unique_ptr<UpdateWatcher> updates_;
     std::unique_ptr<HealthWatcher> health_;
+    // The worker of the library stops with it, before the journal it writes to goes.
+    std::unique_ptr<LibraryController> library_;
     // Last: it holds references to the tracker and the journal, and its windows go first.
     std::unique_ptr<WizardLauncher> launcher_;
 };

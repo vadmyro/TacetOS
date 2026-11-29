@@ -8,13 +8,27 @@
 #include "home/healthwindow.h"
 #include "home/homescreen.h"
 #include "home/updatewatcher.h"
+#include "library/librarycontroller.h"
+#include "library/libraryempty.h"
+#include "library/libraryframe.h"
+#include "library/librarysidebar.h"
+#include "library/rulespage.h"
+#include "style/appfont.h"
 
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QKeySequence>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QShortcut>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QUrl>
+#include <QVBoxLayout>
 #ifdef Q_OS_LINUX
 #include "linuxsource.h"
 #include "mountwatcher.h"
@@ -169,6 +183,163 @@ void MainWindow::attachHealth(const QString &dataFolder)
     showEntries();
 }
 
+void MainWindow::attachLibrary(const QString &dataFolder)
+{
+    if (library_)
+        return;
+    library_ = std::make_unique<LibraryController>(dataFolder);
+    library_->setJournal(journal_.get());
+    library_->setIpodMounts([this] {
+        QStringList mounts;
+        if (!model_)
+            return mounts;
+        for (const ScreenEntry &entry : model_->entries()) {
+            if (entry.ipod && entry.ipod->volume && !entry.ipod->volume->mountPoint.isEmpty())
+                mounts.append(entry.ipod->volume->mountPoint);
+        }
+        return mounts;
+    });
+
+    // Section 2: Rescan sits in the header next to Refresh, and only one of them is shown.
+    const QString rescan = QCoreApplication::translate("library", "Rescan");
+    rescan_ = new QPushButton(rescan, home_->header());
+    rescan_->setObjectName(QStringLiteral("rescanButton"));
+    rescan_->setProperty("role", QStringLiteral("secondary"));
+    rescan_->setFont(fontFor(TextStyle::Button));
+    rescan_->setFocusPolicy(Qt::StrongFocus);
+    rescan_->setAccessibleName(rescan);
+    rescan_->hide();
+    home_->header()->layout()->addWidget(rescan_);
+    connect(rescan_, &QPushButton::clicked, library_.get(), &LibraryController::rescan);
+
+    libraryFrame_ = new LibraryFrame(false, pages_);
+    libraryFrame_->setObjectName(QStringLiteral("libraryPage"));
+    libraryBody_ = new QStackedWidget(libraryFrame_->body());
+    libraryBody_->setObjectName(QStringLiteral("libraryBody"));
+    libraryFrame_->body()->layout()->addWidget(libraryBody_);
+    libraryEmpty_ = new LibraryEmpty(library_.get(), libraryBody_);
+    libraryBody_->addWidget(libraryEmpty_);
+    // The list is for P7.4: its place is kept.
+    auto *list = new QWidget(libraryBody_);
+    list->setObjectName(QStringLiteral("libraryList"));
+    libraryBody_->addWidget(list);
+    toSortFrame_ = new LibraryFrame(true, pages_);
+    toSortFrame_->setObjectName(QStringLiteral("toSortPage"));
+    rulesFrame_ = new LibraryFrame(true, pages_);
+    rulesFrame_->setObjectName(QStringLiteral("rulesPage"));
+    rulesPage_ = new RulesPage(library_.get(), rulesFrame_->body());
+    rulesFrame_->body()->layout()->addWidget(rulesPage_);
+    rulesPage_->setFolderChanger([this] { libraryEmpty_->chooseFolder(); });
+    pages_->addWidget(libraryFrame_);
+    pages_->addWidget(toSortFrame_);
+    pages_->addWidget(rulesFrame_);
+
+    for (LibraryFrame *frame : {toSortFrame_, rulesFrame_}) {
+        connect(frame, &LibraryFrame::tryAgainClicked, library_.get(),
+                &LibraryController::readSettingsAgain);
+    }
+    connect(sidebar_, &LibrarySidebar::stopRequested, library_.get(), &LibraryController::stopScan);
+    connect(library_.get(), &LibraryController::stateChanged, this, &MainWindow::showLibraryState);
+    connect(library_.get(), &LibraryController::countsChanged, this, &MainWindow::showLibraryState);
+    connect(library_.get(), &LibraryController::statusChanged, this,
+            [this] { sidebar_->setStatus(library_->status()); });
+
+    sidebar_->setLibraryShown(true);
+    library_->start();
+    showLibraryState();
+    showEntries();
+}
+
+// Section 2: what the sidebar and the pages show of the state of the library.
+void MainWindow::showLibraryState()
+{
+    if (!library_)
+        return;
+    const bool ready = library_->state() == library::LibraryState::Ready;
+    sidebar_->setLibraryReady(ready);
+    sidebar_->setCount(MainPage::Library, library_->musicCount(), ready);
+    sidebar_->setCount(MainPage::ToSort, library_->inboxCount(),
+                       ready && library_->inboxCount() > 0);
+    libraryBody_->setCurrentIndex(ready ? 1 : 0);
+    rescan_->setEnabled(ready);
+    for (LibraryFrame *frame : {toSortFrame_, rulesFrame_})
+        frame->setSettingsProblem(ready ? library_->settingsProblem() : QString());
+    // A page that is off while the library is not ready: back to Library.
+    const MainPage page = currentPage();
+    if (!ready && (page == MainPage::ToSort || page == MainPage::Rules))
+        showPage(MainPage::Library);
+}
+
+QWidget *MainWindow::pageWidget(MainPage page) const
+{
+    switch (page) {
+    case MainPage::Ipods:
+        return home_;
+    case MainPage::Library:
+        return libraryFrame_;
+    case MainPage::ToSort:
+        return toSortFrame_;
+    case MainPage::Rules:
+        return rulesFrame_;
+    }
+    return nullptr;
+}
+
+LibraryFrame *MainWindow::libraryFrame(MainPage page) const
+{
+    return qobject_cast<LibraryFrame *>(pageWidget(page));
+}
+
+QPushButton *MainWindow::headerButton(MainPage page) const
+{
+    switch (page) {
+    case MainPage::Ipods:
+        return home_->refreshButton();
+    case MainPage::Library:
+    case MainPage::ToSort:
+        return rescan_;
+    case MainPage::Rules:
+        break;
+    }
+    return nullptr;
+}
+
+MainPage MainWindow::currentPage() const
+{
+    const int index = pages_->currentIndex();
+    return index >= 0 && index < 4 ? MainPage(index) : MainPage::Ipods;
+}
+
+void MainWindow::showPage(MainPage page)
+{
+    QWidget *widget = pageWidget(page);
+    if (!widget || !sidebar_->item(page)->isEnabled())
+        return;
+    pages_->setCurrentWidget(widget);
+    sidebar_->setCurrent(page);
+    QPushButton *shown = headerButton(page);
+    for (QPushButton *button : {home_->refreshButton(), rescan_}) {
+        if (button)
+            button->setVisible(button == shown);
+    }
+}
+
+void MainWindow::refreshCurrentPage()
+{
+    switch (currentPage()) {
+    case MainPage::Ipods:
+        home_->refreshButton()->click();
+        break;
+    case MainPage::Library:
+    case MainPage::ToSort:
+        if (library_)
+            library_->rescan();
+        break;
+    case MainPage::Rules:
+        break;
+    }
+}
+
 QString MainWindow::quitRefusal() const
 {
     return launcher_ ? launcher_->manager().quitRefusal() : QString();
@@ -182,7 +353,18 @@ void MainWindow::closeEvent(QCloseEvent *event)
         event->ignore();
         return;
     }
+    // Section 2.1: the scan is stopped and the job that runs is waited for.
+    if (library_)
+        library_->shutdown();
     QMainWindow::closeEvent(event);
+}
+
+// Section 2.1: the window becoming active is a trigger of the watch.
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::ActivationChange && isActiveWindow() && library_)
+        library_->windowActivated();
 }
 
 // Update section 8, after a flow: the volume stayed mounted, so detection still has the info file
@@ -214,8 +396,8 @@ void MainWindow::setup()
 {
     setObjectName(QStringLiteral("mainWindow"));
     setWindowTitle(QStringLiteral("TacetOS"));
-    setMinimumSize(800, 560);
-    resize(960, 640);
+    setMinimumSize(900, 600);
+    resize(1100, 720);
 
     journal_ = std::make_unique<journal::Journal>();
 
@@ -227,8 +409,39 @@ void MainWindow::setup()
                       QStringLiteral("the model list cannot be read: %1").arg(list.error));
     }
 
+    // Library screens section 2: the sidebar and the pages. The home screen is the first page,
+    // unchanged.
     home_ = new HomeScreen(this);
-    setCentralWidget(home_);
+    auto *central = new QWidget(this);
+    auto *column = new QVBoxLayout(central);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    // The header of home section 1, over the whole width.
+    column->addWidget(home_->header());
+    auto *row = new QHBoxLayout;
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    column->addLayout(row, 1);
+    sidebar_ = new LibrarySidebar(central);
+    sidebar_->setLibraryShown(false);
+    row->addWidget(sidebar_);
+    pages_ = new QStackedWidget(central);
+    pages_->setObjectName(QStringLiteral("pages"));
+    pages_->addWidget(home_);
+    row->addWidget(pages_, 1);
+    setCentralWidget(central);
+    connect(sidebar_, &LibrarySidebar::pageRequested, this, &MainWindow::showPage);
+
+    // Section 11: Ctrl+1 to Ctrl+4 and F5.
+    const MainPage order[4] = {MainPage::Ipods, MainPage::Library, MainPage::ToSort,
+                               MainPage::Rules};
+    for (int i = 0; i < 4; ++i) {
+        auto *shortcut = new QShortcut(QKeySequence(Qt::CTRL | (Qt::Key_1 + i)), this);
+        const MainPage page = order[i];
+        connect(shortcut, &QShortcut::activated, this, [this, page] { showPage(page); });
+    }
+    auto *refresh = new QShortcut(QKeySequence(Qt::Key_F5), this);
+    connect(refresh, &QShortcut::activated, this, &MainWindow::refreshCurrentPage);
 }
 
 void MainWindow::wire(DeviceSource *source, const Clock *clock, DiskActions *actions,
@@ -284,6 +497,8 @@ void MainWindow::showEntries()
 {
     const QList<ScreenEntry> entries = model_->entries();
     home_->setEntries(entries, models_);
+    // The sidebar counts the cards; the page never changes by itself.
+    sidebar_->setCount(MainPage::Ipods, int(home_->cards().size()), !home_->cards().isEmpty());
     for (const ScreenEntry &entry : entries)
         showWizardState(entry.portPath);
     if (updates_)

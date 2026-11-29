@@ -13,6 +13,7 @@
 #include <QWidget>
 
 class QBoxLayout;
+class QFrame;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
@@ -32,6 +33,12 @@ public:
     // Cards in the order of `entries`. A card is kept while its port stays in the list.
     void setEntries(const QList<device::ScreenEntry> &entries, const QList<device::Model> &models,
                     device::HostSystem host = device::currentHostSystem());
+
+    // The header button, for the keyboard (F5) and the tests.
+    QPushButton *refreshButton() const { return refresh_; }
+    // The header of section 1. The main window puts it over its whole width, above the sidebar
+    // (library screens section 2), and adds the buttons of the other pages to it.
+    QFrame *header() const { return header_; }
 
     // False on a system where the app does not detect iPods yet (section 3).
     void setDetectionAvailable(bool available);
@@ -62,6 +69,7 @@ private:
     void updateMarks();
     void updateTabOrder();
 
+    QFrame *header_;
     QLabel *headerMark_;
     QPushButton *refresh_;
     QStackedWidget *pages_;
