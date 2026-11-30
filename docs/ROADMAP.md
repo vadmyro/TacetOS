@@ -12,7 +12,7 @@ Target: **v1.0 at the end of January 2027.** Dates may move; this page is update
 | Test devices | Disk image test devices + privileged helper | 6/6 | ✅ done |
 | **v0.2** | Install and reset wizard: backup, format, firmware, bootloader, guided DFU, uninstall | 12/12 | ✅ done |
 | **v0.3** | Our own firmware build: name, custom boot logo, update channel, health page | 12/12 | ✅ done |
-| **v0.4** | Music library and sync: tags, cover art, sorting rules, playlists, conversion, import folder, iPod file browser | 2/13 | ⏳ |
+| **v0.4** | Music library and sync: tags, cover art, sorting rules, playlists, conversion, import folder, iPod file browser | 3/13 | ⏳ |
 | **v0.5** | Settings editor, fonts, menu order, game library, listening recap | 0/8 | ⏳ |
 | **v0.6** | Themes: browser, editor with live preview, simple mode, default TacetOS theme | 0/11 | ⏳ |
 | **v0.7** | Translations: language picked at first launch and in Settings, French, then many more | 0/3 | ⏳ |
@@ -91,7 +91,7 @@ Target: **v1.0 at the end of January 2027.** Dates may move; this page is update
 - [ ] Library scan, tags and a local cache
 - [x] Sorting rules from the spec, with reference tests
 - [x] Rules editable in the app: genres, languages, artists
-- [ ] Library view: cover art, list, tag editing, "to sort" queue
+- [x] Library view: cover art, list, tag editing, "to sort" queue
 - [ ] Drag-and-drop playlists, compatible `.m3u8`, smart playlists, playlist folders
 - [ ] One-click sync: differences, progress, mirror mode with a preview of what will be deleted
 - [ ] Automatic conversion of formats the iPod cannot play, optional space saving
