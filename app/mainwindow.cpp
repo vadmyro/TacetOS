@@ -11,8 +11,12 @@
 #include "library/librarycontroller.h"
 #include "library/libraryempty.h"
 #include "library/libraryframe.h"
+#include "library/librarypage.h"
 #include "library/librarysidebar.h"
 #include "library/rulespage.h"
+#include "library/tageditor.h"
+#include "library/tosortpage.h"
+#include "library/trackmodel.h"
 #include "style/appfont.h"
 
 #include <QCloseEvent>
@@ -219,12 +223,16 @@ void MainWindow::attachLibrary(const QString &dataFolder)
     libraryFrame_->body()->layout()->addWidget(libraryBody_);
     libraryEmpty_ = new LibraryEmpty(library_.get(), libraryBody_);
     libraryBody_->addWidget(libraryEmpty_);
-    // The list is for P7.4: its place is kept.
-    auto *list = new QWidget(libraryBody_);
-    list->setObjectName(QStringLiteral("libraryList"));
-    libraryBody_->addWidget(list);
+    libraryPage_ = new LibraryPage(library_.get(), libraryBody_);
+    libraryPage_->setFolderOpener([this](const QString &folder) { open_(folder); });
+    connect(libraryPage_, &LibraryPage::editRequested, this, &MainWindow::openTagEditor);
+    libraryBody_->addWidget(libraryPage_);
     toSortFrame_ = new LibraryFrame(true, pages_);
     toSortFrame_->setObjectName(QStringLiteral("toSortPage"));
+    toSortPage_ = new ToSortPage(library_.get(), toSortFrame_->body());
+    toSortFrame_->body()->layout()->addWidget(toSortPage_);
+    toSortPage_->setFolderOpener([this](const QString &folder) { open_(folder); });
+    connect(toSortPage_, &ToSortPage::editRequested, this, &MainWindow::openTagEditorOn);
     rulesFrame_ = new LibraryFrame(true, pages_);
     rulesFrame_->setObjectName(QStringLiteral("rulesPage"));
     rulesPage_ = new RulesPage(library_.get(), rulesFrame_->body());
@@ -251,6 +259,28 @@ void MainWindow::attachLibrary(const QString &dataFolder)
 }
 
 // Section 2: what the sidebar and the pages show of the state of the library.
+void MainWindow::openTagEditor(const QStringList &paths)
+{
+    const TrackModel *model = libraryPage_->model();
+    QList<library::CachedTrack> tracks;
+    for (const QString &path : paths) {
+        const int row = model->rowOfPath(path);
+        if (row >= 0)
+            tracks.append(model->track(row));
+    }
+    openTagEditorOn(tracks);
+}
+
+void MainWindow::openTagEditorOn(const QList<library::CachedTrack> &tracks)
+{
+    if (tracks.isEmpty())
+        return;
+    auto *editor = new TagEditor(library_.get(), libraryPage_->thumbnails(), tracks, this);
+    editor->setObjectName(QStringLiteral("tagEditor"));
+    editor->setAttribute(Qt::WA_DeleteOnClose);
+    editor->open();
+}
+
 void MainWindow::showLibraryState()
 {
     if (!library_)

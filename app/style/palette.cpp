@@ -77,6 +77,9 @@ QLabel[role="danger"] {
 QLabel[role="accent"] {
     color: %6;
 }
+QLineEdit[invalid="true"] {
+    border: 1px solid %7;
+}
 QFrame[role="header"] {
     background: %1;
     border: none;
@@ -190,6 +193,26 @@ QPushButton[role="link"] {
     color: %3;
     padding: 0;
     text-decoration: underline;
+}
+QTableView#trackTable {
+    background: %2;
+    border: none;
+    gridline-color: transparent;
+    outline: none;
+}
+QTableView#trackTable::item {
+    padding: 0 8px;
+}
+QTableView#trackTable::item:selected {
+    background: %5;
+    color: %3;
+}
+QTableView#trackTable QHeaderView::section {
+    background: %2;
+    color: %4;
+    border: none;
+    border-bottom: 1px solid %5;
+    padding: 0 8px;
 }
 QProgressBar#scanBar {
     background: %5;

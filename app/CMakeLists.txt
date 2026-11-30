@@ -14,7 +14,17 @@ qt_add_library(tacetos_ui STATIC
     library/artisttablemodel.cpp
     library/artisttablemodel.h
     library/rulespage.cpp
+    library/tosortpage.cpp
+    library/tosortpage.h
     library/rulespage.h
+    library/tageditor.cpp
+    library/tageditor.h
+    library/thumbnails.cpp
+    library/thumbnails.h
+    library/trackmodel.cpp
+    library/trackmodel.h
+    library/librarypage.cpp
+    library/librarypage.h
     library/librarysidebar.cpp
     library/librarysidebar.h
     home/bootlogodialog.cpp

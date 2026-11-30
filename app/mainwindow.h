@@ -26,13 +26,19 @@ class QEvent;
 class QPushButton;
 class QStackedWidget;
 
+namespace tacetos::library {
+struct CachedTrack;
+}
+
 namespace tacetos {
 
 class HealthWatcher;
 class HomeScreen;
 class LibraryController;
 class LibraryEmpty;
+class LibraryPage;
 class RulesPage;
+class ToSortPage;
 class LibraryFrame;
 class LibrarySidebar;
 enum class MainPage;
@@ -97,6 +103,8 @@ public:
     QStackedWidget *pages() const { return pages_; }
     LibraryEmpty *libraryEmpty() const { return libraryEmpty_; }
     RulesPage *rulesPage() const { return rulesPage_; }
+    ToSortPage *toSortPage() const { return toSortPage_; }
+    LibraryPage *libraryPage() const { return libraryPage_; }
     // The page of each entry of the sidebar, and its header button (none on Rules).
     QWidget *pageWidget(MainPage page) const;
     QPushButton *headerButton(MainPage page) const;
@@ -110,6 +118,11 @@ public:
     QString quitRefusal() const;
     // Update section 8: a wizard flow reached `finish`, so detection reads the iPods again.
     void readIpodAgain();
+    // Library screens section 7: the tag editor on these tracks of the list (paths relative to
+    // the library folder), modal to this window. Does nothing when none of them is in the list.
+    void openTagEditor(const QStringList &paths);
+    // The same on rows of the cache that are not in the list (the inbox, from To sort).
+    void openTagEditorOn(const QList<library::CachedTrack> &tracks);
 
 signals:
     void wizardRequested(const QString &port, tacetos::HomeAction action);
@@ -140,6 +153,8 @@ private:
     LibraryFrame *rulesFrame_ = nullptr;
     LibraryEmpty *libraryEmpty_ = nullptr;
     RulesPage *rulesPage_ = nullptr;
+    ToSortPage *toSortPage_ = nullptr;
+    LibraryPage *libraryPage_ = nullptr;
     // The header button of Library and To sort, made by `attachLibrary`.
     QPushButton *rescan_ = nullptr;
     QStackedWidget *libraryBody_ = nullptr;
