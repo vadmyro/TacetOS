@@ -137,3 +137,33 @@ target_link_libraries(tst_rulespage PRIVATE tacetos_ui Qt6::Test)
 
 add_test(NAME tst_rulespage COMMAND tst_rulespage)
 set_tests_properties(tst_rulespage PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The list of the library: columns, order, search, filters, footer and the menu of a right click.
+qt_add_executable(tst_librarylist tst_librarylist.cpp)
+target_link_libraries(tst_librarylist PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_librarylist COMMAND tst_librarylist)
+set_tests_properties(tst_librarylist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The cover art of the library: pictures, thumbnails on disk and in memory, threads, the list.
+qt_add_executable(tst_thumbnails tst_thumbnails.cpp)
+target_link_libraries(tst_thumbnails PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_thumbnails COMMAND tst_thumbnails)
+set_tests_properties(tst_thumbnails PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The tag editor of the library (screens section 7), on copies of the extra set of the fake library.
+qt_add_executable(tst_tageditor tst_tageditor.cpp)
+target_link_libraries(tst_tageditor PRIVATE tacetos_ui Qt6::Test)
+target_compile_definitions(tst_tageditor PRIVATE
+    TACETOS_FIXTURES_DIR="${PROJECT_SOURCE_DIR}/tests/fixtures")
+
+add_test(NAME tst_tageditor COMMAND tst_tageditor)
+set_tests_properties(tst_tageditor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The To sort page of the library (screens section 8), on files the test writes itself.
+qt_add_executable(tst_tosortpage tst_tosortpage.cpp)
+target_link_libraries(tst_tosortpage PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_tosortpage COMMAND tst_tosortpage)
+set_tests_properties(tst_tosortpage PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
