@@ -223,6 +223,7 @@ A dialog, modal to the main window, 560 px wide, for the selected tracks of the 
 - **Several tracks**: a field whose value is the same for all shows it; a field whose values differ is empty with the placeholder "Several values". **Title and Track are disabled** with several tracks (one title for several files is never wanted). A check box of a category is checked when every track has it, partly checked when some have it, empty when none has it; a click goes from partly to checked to empty.
 - **Only what the user changed is written** (`TagChanges` of `library.md` section 5.1): a field left as it was, a "Several values" left empty, a partly checked category left so, are not in the changes. Emptying a field that had one value removes the tag (with a tooltip "Leave it empty to remove this tag").
 - **Read only formats** (`format-not-written`, `library.md` section 5.1): with one such track, every field is disabled and the dialog says "TacetOS can read the tags of %1 files, but not write them." With several tracks, the ones of those formats are left out, and the dialog says "%1 of these tracks cannot be changed (%2 files)."; when none is left, every field is disabled.
+- **Save** is off while nothing is changed.
 - **Checks while typing**, the rules of `library.md` section 5.1 (one line, length, `N` or `N/M` for an `m4a` or `m4b`): a wrong field gets a 1 px `danger` edge and its message under it, and Save is off.
 - **New category**: an inline line edit; Enter adds the category, checked, after the checks of `library.md` section 9 (a name that breaks a rule gives its message under it). The new name joins the known categories of the settings at Save, before the tags are written. When `Library.json` is broken, "+ New category" is off with the banner text as tooltip.
 - **Art**: the thumbnail of the first track, 96 px. Art is not edited in v0.4.
@@ -236,7 +237,8 @@ Under the fields, one line in the secondary style says where the tracks go when 
 | A track of `Music/` (or an `m4b` of `Audiobooks/`) whose path changes | Moves to %1 (the new folder) |
 | Several tracks with several new folders | %1 tracks move, %2 stay where they are |
 | A track of the inbox with a place found | Will be sorted to %1 |
-| A track of the inbox with no place | Stays in To Add: %1 (the reason of section 8.2) |
+| Several tracks of the inbox with several places found | %1 tracks will be sorted |
+| A track of the inbox with no place | Stays in To Add: %1 (the reasons of section 8.2, joined by ", ") |
 | A track whose path does not change, or of `Podcasts/`, or a non `m4b` of `Audiobooks/` | nothing is shown |
 
 The folder shown takes the letter case of the fields; the move itself may reuse the letter case of a folder that exists (`library-rules.md` Q8). Only the fields that make the path (artist, album artist, album, title, track, disc) can move a track. Categories never do.
@@ -248,7 +250,7 @@ The folder shown takes the letter case of the fields; the move itself may reuse 
 3. Then, for the tracks written without error: the tracks of `Music/` and the `m4b` of `Audiobooks/` are placed again (section 9); the tracks of the inbox are sorted, those tracks only (`requestSort(paths)`, section 8.3).
 4. A scan `own` follows (the sort and the placing again ask for it).
 
-The dialog closes at once after Save; the status of the sidebar shows "Writing tags %1 of %2" for more than one track. At the end, when a write or a move failed, a message box lists them: "%1 tracks could not be changed." then one line per track: its path and the text of its refusal (section 12). A track that was written but not moved (its place was taken) is in that list as "Already in the library: %1".
+The dialog closes at once after Save; the status of the sidebar shows "Writing tags %1 of %2" for more than one track. At the end, when a write or a move failed, a message box lists them: "%1 tracks could not be changed." then one line per track: its path and the text of its refusal (section 12). A track that was written but not moved (its place was taken) is in that list as "Already in the library: %1". A track that was written but whose move failed for another reason is there as "The file could not be moved."
 
 ### 7.4 The categories from the menu
 
@@ -497,7 +499,7 @@ New texts of this spec (the others are in the sections above):
 | Reason `no-artist` | No artist tag. |
 | Write refusals | the texts of `library.md` section 5 refusals, written as sentences: `format-not-written` "TacetOS cannot write the tags of this format.", `invalid-value` "%1 is not valid.", any other "The file could not be written: %1." |
 | Empty list | No track matches. / Clear the filters |
-| Editor title | Edit tags: %1 / Edit tags: %1 tracks |
+| Editor title | Edit tags: %1 (the file name without its extension) / Edit tags: %1 tracks |
 
 ## 13. Journal
 
