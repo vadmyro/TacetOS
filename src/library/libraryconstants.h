@@ -40,6 +40,30 @@ inline constexpr qint64 kArtMaxBytes = 16 * 1024 * 1024;
 // through `<name>.tacetos-rename`, next to the folder.
 inline constexpr QLatin1String kRenameTemporarySuffix(".tacetos-rename");
 
+// Library screens section 6.2: the sizes of the thumbnails, in pixels (twice the 32 px of the
+// list and the 96 px of the tag editor).
+inline constexpr int kThumbListPx = 64;
+inline constexpr int kThumbEditorPx = 192;
+
+// Library screens section 6.2: the folder of the thumbnails, in the data folder of the app.
+inline constexpr QLatin1String kThumbnailsFolder("library/thumbnails");
+
+// Library screens section 6.2: when the folder of the thumbnails holds more than this at
+// start, it is emptied.
+inline constexpr qint64 kThumbCacheMax = 200LL * 1024 * 1024;
+
+// Library screens section 6.2: pixmaps kept in memory, and threads that make thumbnails.
+inline constexpr int kThumbMemoryItems = 500;
+inline constexpr int kThumbThreads = 2;
+
+// Library screens section 6.1: the names of a picture in the folder of a track (letter case
+// ignored), in this order, and its extensions, in this order.
+inline const QLatin1String kFolderPictureNames[] = {QLatin1String("cover"), QLatin1String("folder"),
+                                                    QLatin1String("front"),
+                                                    QLatin1String("albumart")};
+inline const QLatin1String kFolderPictureExtensions[] = {
+    QLatin1String("jpg"), QLatin1String("jpeg"), QLatin1String("png")};
+
 // Sections 4.3 and 5.1: between the values of Grouping in one field.
 inline constexpr QLatin1String kGroupingSeparator("; ");
 
