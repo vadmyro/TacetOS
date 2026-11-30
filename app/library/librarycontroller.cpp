@@ -117,6 +117,11 @@ void LibraryController::startWorker()
     // Each end of a job changes what the cache holds.
     connect(worker, &LibraryWorker::jobFinished, this, [this] { refreshCounts(); });
     connect(worker, &LibraryWorker::tagsWritten, this, [this] { refreshCounts(); });
+    connect(worker, &LibraryWorker::sortFinished, this, [this] { emit tracksChanged(); });
+    connect(worker, &LibraryWorker::placingFinished, this, [this] { emit tracksChanged(); });
+    connect(worker, &LibraryWorker::rulesChangeFinished, this, [this] { emit tracksChanged(); });
+    connect(worker, &LibraryWorker::scanFinished, this, [this] { emit tracksChanged(); });
+    connect(worker, &LibraryWorker::tagsWritten, this, [this] { emit tracksChanged(); });
     worker->start();
 }
 

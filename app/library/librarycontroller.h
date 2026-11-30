@@ -66,6 +66,7 @@ public:
     void setHomeFolder(const QString &folder) { homeFolder_ = folder; }
     void setWorkerOptions(const library::WorkerOptions &options) { workerOptions_ = options; }
     void setJournal(journal::Journal *journal) { journal_ = journal; }
+    journal::Journal *journal() const { return journal_; }
 
     // Reads `location.json`. With a library `ready`, the worker starts and a scan runs with
     // the reason `start`.
@@ -109,6 +110,9 @@ signals:
     // The state, the folder or the broken settings changed.
     void stateChanged();
     void countsChanged();
+    // The cache or the settings may hold something new: after a scan, a sort, a write, a
+    // placing and a rules job. The list reads its rows again.
+    void tracksChanged();
     void statusChanged();
 
 private:
