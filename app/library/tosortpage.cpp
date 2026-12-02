@@ -702,6 +702,8 @@ void ToSortPage::onSortFinished(const SortReport &report)
             text = ltr("Library.json cannot be used: %1.").arg(report.problem);
         else if (report.refusal == QLatin1String("root-missing"))
             text = ltr("The music folder is gone.");
+        else if (report.refusal == QLatin1String("sync-running"))
+            text = ltr("A sync to an iPod is running. Try again when it ends.");
         else
             text = ltr("The folders of the library could not be made.");
         summary_->setText(text);

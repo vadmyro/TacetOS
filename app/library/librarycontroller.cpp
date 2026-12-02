@@ -73,6 +73,13 @@ void LibraryController::start()
     refreshCounts();
 }
 
+void LibraryController::setSyncRunning(bool running)
+{
+    syncRunning_ = running;
+    if (worker_)
+        worker_->setSyncRunning(running);
+}
+
 void LibraryController::startWorker()
 {
     stopWorker();
@@ -80,6 +87,7 @@ void LibraryController::startWorker()
     options.root = folder_;
     options.cacheFile = QDir(dataFolder_).filePath(kCacheFile);
     worker_ = std::make_unique<LibraryWorker>(options);
+    worker_->setSyncRunning(syncRunning_);
     watcher_ = std::make_unique<LibraryWatcher>();
     watcher_->setUnavailable(state_ == LibraryState::Unavailable);
     watcher_->setRoot(folder_);
@@ -123,6 +131,9 @@ void LibraryController::startWorker()
     connect(worker, &LibraryWorker::scanFinished, this, [this] { emit tracksChanged(); });
     connect(worker, &LibraryWorker::tagsWritten, this, [this] { emit tracksChanged(); });
     worker->start();
+    // The state was said before this worker existed: the pages bind the worker they listen to
+    // when the state is said, so it is said again.
+    emit stateChanged();
 }
 
 void LibraryController::stopWorker()

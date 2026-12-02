@@ -776,6 +776,8 @@ void RulesPage::onRulesFinished(const RulesReport &report)
             say(ltr("Library.json cannot be used: %1.").arg(report.problem));
         else if (report.refusal == QLatin1String("invalid-name"))
             say(report.problem);
+        else if (report.refusal == QLatin1String("sync-running"))
+            say(ltr("A sync to an iPod is running. Try again when it ends."));
         else
             say(ltr("This change was refused: %1.").arg(report.refusal));
         return finishChange();

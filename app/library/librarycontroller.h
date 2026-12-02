@@ -103,6 +103,11 @@ public:
     void showJob(const QString &name, int done = 0, int total = 0);
     void clearJob();
 
+    // `sync.md` section 11: a sync to an iPod runs, so the jobs that move or remove files are
+    // refused with `sync-running`. Kept when there is no worker yet.
+    void setSyncRunning(bool running);
+    bool syncRunning() const { return syncRunning_; }
+
     // Section 2.1, quitting: stops the scan and waits for the job that runs.
     void shutdown();
 
@@ -124,6 +129,7 @@ private:
     void onScanFinished(const library::ScanResult &result);
 
     QString dataFolder_;
+    bool syncRunning_ = false;
     std::function<QStringList()> ipodMounts_;
     QString homeFolder_;
     library::WorkerOptions workerOptions_;
