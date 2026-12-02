@@ -254,7 +254,7 @@ The reference prints one line for each unsorted file and one for each duplicate,
 
 ## 12. Sync
 
-The reference finds the device by the volume label `Ipod` and mounts it when needed. TacetOS uses its own device detection instead. If no device is found, the run says so and ends normally: the music is already sorted, and nothing is lost.
+The reference finds the device by the volume label `Ipod` and mounts it when needed. TacetOS uses its own device detection instead, and its sync is in `sync.md`. If no device is found, the run says so and ends normally: the music is already sorted, and nothing is lost.
 
 **What is copied.** Four library folders, in this order: `Music`, `Podcasts`, `Audiobooks`, `Playlists`. Each goes to the folder of the same name on the device, which is created when missing. **Nothing else on the device is read, written or deleted**: the firmware folder, other folders and files at the root are never touched. `To Add`, `Artists.tsv` and any other library entry are never copied.
 

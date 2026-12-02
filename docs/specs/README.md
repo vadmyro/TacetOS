@@ -13,6 +13,7 @@ Precise rules the code must follow (library sorting, install flow...), written b
 - [library-rules.md](library-rules.md): how music is sorted and copied
 - [library.md](library.md): the library folder, the files and tags read and written, the cache, the scan in the background, the watch on the folder, the settings of the library
 - [library-screens.md](library-screens.md): the library in the main window: the sidebar, the list with its search and filters, the cover art, the tag editor, the files left to sort and their place in one click, the editor of the rules
+- [sync.md](sync.md): the copy of the library to an iPod: which iPod, the differences, the free space, the copy, the mirror and its preview, the eject, the window and the button of the card
 - [theme-format.md](theme-format.md): how a theme is written
 - [firmware-branding.md](firmware-branding.md): where the firmware base shows its name or logo and how each place is fixed, the plugins kept, the firmware folder of the Classic
 - [update-channel.md](update-channel.md): the releases, the index of the packages, the address of the channel, the versions, the download and the update of the firmware from the home screen
