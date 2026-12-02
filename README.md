@@ -51,7 +51,7 @@
 | Test devices | Disk image test devices, privileged helper | ✅ 6/6 |
 | **v0.2** | Install and reset wizard | ✅ 12/12 |
 | **v0.3** | TacetOS firmware | ✅ 12/12 |
-| **v0.4** | Music library and sync | ⏳ 3/13 |
+| **v0.4** | Music library and sync | ⏳ 4/13 |
 | **v0.5** | Settings, fonts, menus | ⏳ 0/8 |
 | **v0.6** | Themes | ⏳ 0/11 |
 | **v0.7** | Translations | ⏳ 0/3 |
@@ -66,7 +66,7 @@
 - [x] Rules editable in the app: genres, languages, artists
 - [x] Library view: cover art, list, tag editing, "to sort" queue
 - [ ] Drag-and-drop playlists, compatible `.m3u8`, smart playlists, playlist folders
-- [ ] One-click sync: differences, progress, mirror mode with a preview of what will be deleted
+- [x] One-click sync: differences, progress, mirror mode with a preview of what will be deleted
 - [ ] Automatic conversion of formats the iPod cannot play, optional space saving
 - [ ] Music database built on the computer
 - [ ] Exported playlist to a "to find" list: what you already have, what is missing (no downloads, only links to legal sources)
