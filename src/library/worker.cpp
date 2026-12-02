@@ -167,6 +167,13 @@ quint64 LibraryWorker::requestSortOf(const std::optional<QStringList> &only)
             hooks.log = [this](bool warning, const QString &text) {
                 log(warning ? journal::Level::Warning : journal::Level::Info, text);
             };
+            if (m_syncRunning) {
+                SortReport refused;
+                refused.refusal = QStringLiteral("sync-running");
+                log(journal::Level::Warning, QStringLiteral("sort refused: sync-running"));
+                emit sortFinished(refused);
+                return;
+            }
             const SortReport report = runSort(root, cache, hooks, only);
             emit sortFinished(report);
             if (!report.refused())
@@ -198,6 +205,13 @@ quint64 LibraryWorker::requestPlacing(const QStringList &paths)
             hooks.log = [this](bool warning, const QString &text) {
                 log(warning ? journal::Level::Warning : journal::Level::Info, text);
             };
+            if (m_syncRunning) {
+                PlacingReport refused;
+                refused.refusal = QStringLiteral("sync-running");
+                log(journal::Level::Warning, QStringLiteral("placing refused: sync-running"));
+                emit placingFinished(refused);
+                return;
+            }
             const PlacingReport report = runPlacing(root, cache, paths, hooks);
             emit placingFinished(report);
             if (!report.refused())
@@ -217,6 +231,14 @@ quint64 LibraryWorker::requestRulesChange(const RulesChange &change, const Rules
                 used.log = [this](bool warning, const QString &text) {
                     log(warning ? journal::Level::Warning : journal::Level::Info, text);
                 };
+            }
+            if (m_syncRunning && !change.previewOnly) {
+                RulesReport refused;
+                refused.kind = change.kind;
+                refused.refusal = QStringLiteral("sync-running");
+                log(journal::Level::Warning, QStringLiteral("rules change refused: sync-running"));
+                emit rulesChangeFinished(refused);
+                return;
             }
             const RulesReport report = runRulesChange(root, cache, change, used);
             emit rulesChangeFinished(report);

@@ -119,6 +119,12 @@ public:
     // missing. `hooks` is for the tests (its `read` and `log` are the worker's when empty).
     quint64 requestRulesChange(const RulesChange &change, const RulesHooks &hooks = {});
 
+    // `sync.md` section 11: while a sync runs, the jobs that move or remove files (the sort, the
+    // placing and the rules changes that write) are refused with `sync-running`. From any
+    // thread. Scans and tag writes go on.
+    void setSyncRunning(bool running) { m_syncRunning = running; }
+    bool syncRunning() const { return m_syncRunning; }
+
     // Section 7.3. From any thread. The running scan ends with `Stopped` after the file it is
     // reading, and the scans still queued are dropped.
     void stopScan();
@@ -181,6 +187,7 @@ private:
     quint64 m_nextId = 1;
     bool m_started = false;
     std::atomic<bool> m_stop{false};
+    std::atomic<bool> m_syncRunning{false};
 
     // Only used in the worker thread.
     bool m_processing = false;
