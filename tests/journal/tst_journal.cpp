@@ -160,6 +160,7 @@ void TstJournal::levelsAndDomains()
     QCOMPARE(domainName(Domain::Merge), QLatin1String("merge"));
     QCOMPARE(domainName(Domain::Op), QLatin1String("op"));
     QCOMPARE(domainName(Domain::Library), QLatin1String("library"));
+    QCOMPARE(domainName(Domain::Sync), QLatin1String("sync"));
     QCOMPARE(domainName(Domain::App), QLatin1String("app"));
 }
 
