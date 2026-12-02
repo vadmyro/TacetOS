@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 vadmyro
+
+#pragma once
+
+#include "listing.h"
+
+#include <QList>
+#include <QString>
+#include <QtGlobal>
+
+// What a sync would do (docs/specs/sync.md sections 4, 5 and 7.3). Pure: nothing here reads
+// or writes a file.
+
+namespace tacetos::sync {
+
+// Section 4.5.
+enum class SkipReason {
+    TooBig,
+    BadName,
+    NameClash,
+    TypeClash,
+    Link,
+    Unreadable,
+};
+
+// `too-big`, `bad-name`, `name-clash`, `type-clash`, `link`, `unreadable`.
+QString skipReasonName(SkipReason reason);
+
+// A file to send. `path` is the name it gets on the iPod, after the renames of the plan.
+struct PlannedFile
+{
+    QString path;
+    QString sourcePath;
+    qint64 size = 0;
+    qint64 modified = 0;
+    // Replaces only: the file that is there, as it is once the renames are done (it keeps
+    // the letter case of its own name), and its size.
+    QString oldPath;
+    qint64 oldSize = 0;
+
+    bool operator==(const PlannedFile &other) const;
+};
+
+// Section 4.4. `from` is the path on the iPod when the rename is done, that is with the
+// parents already renamed (and with the `.tacetos-case` of an entry cut in the middle).
+struct PlannedRename
+{
+    QString from;
+    QString newName;
+
+    bool operator==(const PlannedRename &other) const;
+};
+
+struct PlannedRemoval
+{
+    QString path; // as it is on the iPod now (the removals come before the renames)
+    bool isFolder = false;
+    qint64 size = 0; // files only
+    int files = 0;   // folders only: the files it holds
+    bool operator==(const PlannedRemoval &other) const;
+};
+
+struct PlannedLeftover
+{
+    QString path;
+    qint64 size = 0;
+    bool operator==(const PlannedLeftover &other) const;
+};
+
+struct PlannedSkip
+{
+    QString path;
+    SkipReason reason = SkipReason::TooBig;
+    bool operator==(const PlannedSkip &other) const;
+};
+
+struct SyncPlan
+{
+    QList<PlannedFile> copies;
+    QList<PlannedFile> replaces;
+    QList<PlannedRename> renames;
+    QStringList folders;            // to create, parents first
+    QList<PlannedRemoval> removals; // files, then folders deepest first
+    QList<PlannedLeftover> leftovers;
+    QList<PlannedSkip> skipped;
+    int same = 0;
+    qint64 bytesToSend = 0;
+    int ipodUnreadable = 0; // iPod folders that could not be read (nothing below is removed)
+
+    bool operator==(const SyncPlan &other) const;
+    bool operator!=(const SyncPlan &other) const { return !(*this == other); }
+    // Nothing to write at all.
+    bool isEmpty() const;
+    int skippedCount(SkipReason reason) const;
+    int removedFiles() const;
+};
+
+// Section 4: `library` and `ipod` are the two sides, `mirror` the choice of section 7.2.
+SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirror);
+
+// Section 5.
+struct SpaceCheck
+{
+    qint64 needed = 0; // can be negative when the removals free more than the copies take
+    qint64 peak = 0;
+    qint64 margin = 0;
+    qint64 free = 0;
+    bool fits = false;
+    qint64 missing = 0; // 0 when it fits
+};
+
+SpaceCheck checkSpace(const SyncPlan &plan, qint64 freeBytes, qint64 clusterSize);
+
+// Section 7.3: the removals of both plans are the same ones (what was shown is what goes).
+bool sameRemovals(const SyncPlan &a, const SyncPlan &b);
+
+// Section 13: the journal lines of a plan. No name of a file or a folder, only counts.
+QString planLogText(const SyncPlan &plan, bool mirror);
+// The warning about the skipped entries, empty when nothing was skipped.
+QString skippedLogText(const SyncPlan &plan);
+
+} // namespace tacetos::sync
