@@ -4,6 +4,7 @@
 #include "home/ipodcard.h"
 
 #include "style/appfont.h"
+#include "sync/syncoffer.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -302,6 +303,11 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     uninstall_->setProperty("role", QStringLiteral("secondary"));
     uninstall_->setFont(fontFor(TextStyle::Button));
     uninstall_->hide();
+    sync_ = new QPushButton(htr("Sync"), this);
+    sync_->setObjectName(QStringLiteral("syncButton"));
+    sync_->setProperty("role", QStringLiteral("primary"));
+    sync_->setFont(fontFor(TextStyle::Button));
+    sync_->hide();
     wizard_ = new QPushButton(htr("Install TacetOS"), this);
     wizard_->setObjectName(QStringLiteral("wizardButton"));
     wizard_->setProperty("role", QStringLiteral("primary"));
@@ -312,6 +318,7 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     buttons->addWidget(open_);
     buttons->addWidget(health_);
     buttons->addWidget(uninstall_);
+    buttons->addWidget(sync_);
     buttons->addWidget(wizard_);
     content->addLayout(buttons);
 
@@ -320,6 +327,9 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     connect(uninstall_, &QPushButton::clicked, this,
             [this] { emit actionRequested(HomeAction::UninstallWizard); });
     connect(wizard_, &QPushButton::clicked, this, [this] { emit actionRequested(wizardAction_); });
+    connect(sync_, &QPushButton::clicked, this, [this] {
+        emit actionRequested(syncWindowOpen_ ? HomeAction::ShowSync : HomeAction::Sync);
+    });
     connect(open_, &QPushButton::clicked, this, [this] { emit actionRequested(openAction_); });
     connect(bootLogo_, &QPushButton::clicked, this,
             [this] { emit actionRequested(HomeAction::BootLogo); });
@@ -410,6 +420,14 @@ void IpodCard::setEntry(const ScreenEntry &entry, const QList<Model> &models, Ho
                    entry.ipod.has_value();
     updatable_ = false;
     healthAllowed_ = false;
+    busy_ = busy;
+    {
+        // A busy card keeps its Sync button, off (section 10): the state underneath decides.
+        ScreenEntry underneath = entry;
+        if (busy)
+            underneath.state.kind = ScreenKind::Ready;
+        syncAllowed_ = syncOffered(underneath, false);
+    }
     if (entry.ipod) {
         const FirmwareKind line = entry.ipod->firmwareLine.kind;
         firmwareIsOurs_ = line == FirmwareKind::Tacetos || line == FirmwareKind::Custom;
@@ -480,10 +498,26 @@ void IpodCard::updateWizardButtons()
         health_->hide();
         open_->hide();
         uninstall_->hide();
+        sync_->hide();
         wizard_->setText(htr("Show the wizard"));
         wizardAction_ = HomeAction::ShowWizard;
         wizard_->setVisible(true);
         wizard_->setEnabled(true);
+        return;
+    }
+    // Sync section 10: "Show the sync" is the single button while its window is open.
+    if (syncWindowOpen_) {
+        eject_->hide();
+        bootLogo_->hide();
+        health_->hide();
+        open_->hide();
+        uninstall_->hide();
+        wizard_->hide();
+        sync_->setText(htr("Show the sync"));
+        setRole(sync_, "primary");
+        sync_->setToolTip(QString());
+        sync_->setEnabled(true);
+        sync_->setVisible(true);
         return;
     }
     // The window is closed: Eject and Open come back with the card's own table.
@@ -491,12 +525,24 @@ void IpodCard::updateWizardButtons()
     bootLogo_->setVisible(bootLogoShown_);
     open_->setVisible(openShown_);
     health_->setVisible(health && openShown_);
-    wizard_->setVisible(wizardShown_);
-    // Uninstall is secondary beside Install TacetOS on a Classic, and beside Update.
+    // Sync section 10: the main button, except beside Update, which stays main. Uninstall is
+    // secondary then. Off while the card is busy and while another iPod syncs.
+    const bool sync = syncAllowed_ && !hasProgress_;
+    sync_->setText(htr("Sync"));
+    setRole(sync_, update ? "secondary" : "primary");
+    sync_->setEnabled(!busy_ && !otherSyncing_);
+    sync_->setToolTip(otherSyncing_ ? htr("Another iPod is syncing.") : QString());
+    sync_->setVisible(sync);
+    wizard_->setVisible(wizardShown_ && !(sync && !update));
+    // Uninstall is secondary beside Install TacetOS on a Classic, beside Update, and beside Sync.
     uninstall_->setVisible(wizardShown_ && !hasProgress_ &&
-                           ((!firmwareIsOurs_ && isClassic_ && !uninstalled_) || update));
+                           ((!firmwareIsOurs_ && isClassic_ && !uninstalled_) || update || sync));
     if (!wizardShown_)
         return;
+    if (sync && !update) {
+        setRole(open_, "secondary");
+        return;
+    }
     if (hasProgress_) {
         wizard_->setText(htr("Resume"));
         wizardAction_ = HomeAction::ResumeWizard;
@@ -512,6 +558,14 @@ void IpodCard::updateWizardButtons()
     }
     // With the wizard's main button, Show files and Open become secondary.
     setRole(open_, "secondary");
+}
+
+void IpodCard::setSyncState(bool windowOpen, bool otherSyncing)
+{
+    syncWindowOpen_ = windowOpen;
+    otherSyncing_ = otherSyncing;
+    updateWizardButtons();
+    updateButtonNames();
 }
 
 void IpodCard::setNameInButtons(bool on)
@@ -531,6 +585,7 @@ void IpodCard::updateButtonNames()
     bootLogo_->setAccessibleName(named(bootLogo_->text()));
     health_->setAccessibleName(named(health_->text()));
     uninstall_->setAccessibleName(named(uninstall_->text()));
+    sync_->setAccessibleName(named(sync_->text()));
     wizard_->setAccessibleName(named(wizard_->text()));
 }
 

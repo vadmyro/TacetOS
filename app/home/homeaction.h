@@ -30,6 +30,9 @@ enum class HomeAction {
     BootLogo,
     // Health section 9: opens the Health window.
     Health,
+    // Sync section 10: opens the window of the sync, or brings it to the front.
+    Sync,
+    ShowSync,
 };
 
 // Sets the "role" property that the style sheet looks at (style/palette.h) and

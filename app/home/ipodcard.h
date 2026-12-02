@@ -46,9 +46,13 @@ public:
     // (empty for none). The card shows them on `ready` with a `tacetos` firmware line.
     void setHealth(bool usable, const HealthLine &line = {});
 
+    // Sync section 10: the sync window of the iPod is open, and another iPod runs a sync.
+    void setSyncState(bool windowOpen, bool otherSyncing);
+
     QString portPath() const { return portPath_; }
     QPushButton *wizardButton() const { return wizard_; }
     QPushButton *uninstallButton() const { return uninstall_; }
+    QPushButton *syncButton() const { return sync_; }
     QPushButton *ejectButton() const { return eject_; }
     QPushButton *openButton() const { return open_; }
     QPushButton *bootLogoButton() const { return bootLogo_; }
@@ -91,6 +95,7 @@ private:
     QPushButton *bootLogo_;
     QPushButton *health_;
     QPushButton *uninstall_;
+    QPushButton *sync_;
     QPushButton *wizard_;
     // What the state of the card lets the wizard offer.
     bool wizardShown_ = false;
@@ -102,6 +107,11 @@ private:
     bool hasProgress_ = false;
     bool uninstalled_ = false;
     bool windowOpen_ = false;
+    // Sync section 2.1: a state that offers Sync, with its firmware line and volume.
+    bool syncAllowed_ = false;
+    bool syncWindowOpen_ = false;
+    bool otherSyncing_ = false;
+    bool busy_ = false;
     bool ejectShown_ = false;
     bool openShown_ = false;
     // Boot screen section 8.1.

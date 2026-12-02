@@ -51,6 +51,9 @@ public:
     void setWizardState(const QString &port, bool hasProgress, bool windowOpen,
                         bool uninstalled = false);
 
+    // Sync section 10: the sync window of this iPod is open, and another iPod runs a sync.
+    void setSyncState(const QString &port, bool windowOpen, bool otherSyncing);
+
     // Update section 8: the version the channel has for the iPod of this port, empty for none.
     void setUpdate(const QString &port, const QString &version);
 
@@ -87,6 +90,12 @@ private:
         bool uninstalled = false;
     };
     QHash<QString, WizardFlags> wizardState_;
+    struct SyncFlags
+    {
+        bool windowOpen = false;
+        bool otherSyncing = false;
+    };
+    QHash<QString, SyncFlags> syncState_;
     QHash<QString, QString> updates_;
     struct HealthFlags
     {
