@@ -29,6 +29,8 @@ enum class Domain {
     Op,
     // The music library: scans, cache, tags (docs/specs/library.md section 10).
     Library,
+    // The sync of the library to an iPod (docs/specs/sync.md section 13).
+    Sync,
     // Everything else: start, stop, the journal itself.
     App,
 };
@@ -48,7 +50,7 @@ struct Entry
 // `info`, `warning`, `error`.
 QLatin1String levelName(Level level);
 
-// `usb`, `disk`, `merge`, `op`, `library`, `app`.
+// `usb`, `disk`, `merge`, `op`, `library`, `sync`, `app`.
 QLatin1String domainName(Domain domain);
 
 // Section 3.2: makes a text fit on one line of the journal. A control

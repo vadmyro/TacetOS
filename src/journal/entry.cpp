@@ -68,6 +68,8 @@ QLatin1String domainName(Domain domain)
         return QLatin1String("op");
     case Domain::Library:
         return QLatin1String("library");
+    case Domain::Sync:
+        return QLatin1String("sync");
     case Domain::App:
         return QLatin1String("app");
     }
