@@ -12,6 +12,7 @@
 #include "models.h"
 #include "operations.h"
 #include "screenstate.h"
+#include "sync/syncmanager.h"
 #include "wizard/wizardlauncher.h"
 
 #include <QHash>
@@ -99,6 +100,9 @@ public:
     // sidebar shows iPods only.
     void attachLibrary(const QString &dataFolder);
     LibraryController *library() const { return library_.get(); }
+    // Sync section 14: one window per iPod and one run at a time. Made with the library, when
+    // there is a state model.
+    SyncManager *syncManager() const { return sync_.get(); }
     LibrarySidebar *sidebar() const { return sidebar_; }
     QStackedWidget *pages() const { return pages_; }
     LibraryEmpty *libraryEmpty() const { return libraryEmpty_; }
@@ -133,6 +137,7 @@ protected:
 
 private:
     void showWizardState(const QString &port);
+    void showSyncState(const QString &port);
     void showLibraryState();
     // Builds the screen and the journal, then the device part when there is a source.
     void setup();
@@ -181,6 +186,8 @@ private:
     std::unique_ptr<HealthWatcher> health_;
     // The worker of the library stops with it, before the journal it writes to goes.
     std::unique_ptr<LibraryController> library_;
+    // It reads the library and the state model, and its windows go before them.
+    std::unique_ptr<SyncManager> sync_;
     // Last: it holds references to the tracker and the journal, and its windows go first.
     std::unique_ptr<WizardLauncher> launcher_;
 };

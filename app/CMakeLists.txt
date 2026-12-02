@@ -40,6 +40,11 @@ qt_add_library(tacetos_ui STATIC
     home/ipodcard.h
     home/updatewatcher.cpp
     home/updatewatcher.h
+    sync/syncmanager.cpp
+    sync/syncmanager.h
+    sync/syncoffer.h
+    sync/syncwindow.cpp
+    sync/syncwindow.h
     wizard/backuppage.cpp
     wizard/backuppage.h
     wizard/bigprogresspage.cpp
@@ -78,7 +83,7 @@ qt_add_library(tacetos_ui STATIC
 target_include_directories(tacetos_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(tacetos_ui PUBLIC TACETOS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(tacetos_ui PUBLIC Qt6::Widgets Qt6::Svg tacet_device tacet_journal tacet_wizard
-    tacet_update tacet_bootlogo tacet_health tacet_library)
+    tacet_update tacet_bootlogo tacet_health tacet_library tacet_sync)
 
 # The drawings of the models, read as :/models/<id>.svg (resources/models/README.md).
 qt_add_resources(tacetos_ui drawings

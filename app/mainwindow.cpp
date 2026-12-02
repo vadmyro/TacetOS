@@ -128,10 +128,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), open_(openFolderI
         journal_->add(journal::Level::Info, journal::Domain::App, QString(), line);
     attachUpdateChannel(channel.address);
     attachHealth(wizard.dataDir);
+    attachLibrary(wizard.dataDir);
     driver_->start();
 #else
     // Detection is not there yet on this system: a plain message, no error.
     home_->setDetectionAvailable(false);
+    // The library needs no detection; only the sync, which stays off without it.
+    attachLibrary(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
+                  QStringLiteral("/TacetOS"));
 #endif
 }
 
@@ -251,6 +255,26 @@ void MainWindow::attachLibrary(const QString &dataFolder)
     connect(library_.get(), &LibraryController::countsChanged, this, &MainWindow::showLibraryState);
     connect(library_.get(), &LibraryController::statusChanged, this,
             [this] { sidebar_->setStatus(library_->status()); });
+
+    if (model_ && runner_ && tracker_) {
+        sync_ = std::make_unique<SyncManager>(
+            *model_, *runner_, *library_,
+            [tracker = tracker_.get()](const QString &port, bool held) {
+                tracker->setHeld(port, held);
+            },
+            models_, nullptr, journal_.get());
+        connect(sync_.get(), &SyncManager::stateChanged, this, &MainWindow::showSyncState);
+        connect(sync_.get(), &SyncManager::libraryRequested, this, [this] {
+            showPage(MainPage::Library);
+            raise();
+            activateWindow();
+        });
+        connect(sync_.get(), &SyncManager::toSortRequested, this, [this] {
+            showPage(MainPage::ToSort);
+            raise();
+            activateWindow();
+        });
+    }
 
     sidebar_->setLibraryShown(true);
     library_->start();
@@ -422,6 +446,15 @@ void MainWindow::showWizardState(const QString &port)
                           launcher_->lastRecordIsUninstall(serial));
 }
 
+// Sync section 10: "Show the sync" while the window is open, and Sync off while another iPod
+// syncs.
+void MainWindow::showSyncState(const QString &port)
+{
+    if (!sync_)
+        return;
+    home_->setSyncState(port, sync_->windowOpen(port), sync_->anotherSyncing(port));
+}
+
 void MainWindow::setup()
 {
     setObjectName(QStringLiteral("mainWindow"));
@@ -529,8 +562,10 @@ void MainWindow::showEntries()
     home_->setEntries(entries, models_);
     // The sidebar counts the cards; the page never changes by itself.
     sidebar_->setCount(MainPage::Ipods, int(home_->cards().size()), !home_->cards().isEmpty());
-    for (const ScreenEntry &entry : entries)
+    for (const ScreenEntry &entry : entries) {
         showWizardState(entry.portPath);
+        showSyncState(entry.portPath);
+    }
     if (updates_)
         updates_->show(entries, models_);
     if (health_)
@@ -561,6 +596,11 @@ void MainWindow::onAction(const QString &port, HomeAction action)
         break;
     case HomeAction::Health:
         openHealth(port);
+        break;
+    case HomeAction::Sync:
+    case HomeAction::ShowSync:
+        if (sync_)
+            sync_->open(port);
         break;
     case HomeAction::InstallWizard:
     case HomeAction::UninstallWizard:
