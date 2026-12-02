@@ -7,6 +7,7 @@
 #include "library/libraryempty.h"
 #include "library/libraryframe.h"
 #include "library/librarysidebar.h"
+#include "library/tosortpage.h"
 #include "location.h"
 #include "mainwindow.h"
 #include "runner.h"
@@ -99,6 +100,7 @@ private slots:
     void headerButtonOfEachPage();
     void brokenSettingsShowTheBanner();
     void quittingWaitsForTheWorker();
+    void toSortShowsItsPlanAfterChoiceAndStart();
 };
 
 void TestLibraryWindow::withoutLibraryOnlyIpods()
@@ -419,6 +421,28 @@ void TestLibraryWindow::quittingWaitsForTheWorker()
     window->library()->worker()->runJob([](library::LibraryCache &, const QString &) {});
     QTest::qWait(50);
     QCOMPARE(finished.count(), 0);
+}
+
+void TestLibraryWindow::toSortShowsItsPlanAfterChoiceAndStart()
+{
+    // The pages listen to the worker the library has when it says its state: the state is said
+    // again once the worker exists, after a choice and after a start with a library already set.
+    Parts parts;
+    const QString folder = parts.makeFolder(QStringLiteral("Lib"));
+    {
+        std::unique_ptr<MainWindow> window(parts.makeWindow());
+        window->attachLibrary(parts.data.path());
+        QVERIFY(chooseReady(*window, folder));
+        QSignalSpy shown(window->toSortPage(), &ToSortPage::planShown);
+        window->showPage(MainPage::ToSort);
+        QVERIFY(shown.wait(5000));
+    }
+    std::unique_ptr<MainWindow> window(parts.makeWindow());
+    window->attachLibrary(parts.data.path());
+    QCOMPARE(window->library()->state(), LibraryState::Ready);
+    QSignalSpy shown(window->toSortPage(), &ToSortPage::planShown);
+    window->showPage(MainPage::ToSort);
+    QVERIFY(shown.wait(5000));
 }
 
 QTEST_MAIN(TestLibraryWindow)

@@ -518,7 +518,9 @@ void TstHomeWiring::refreshReadsTheChannelAgain()
     emit s.window.homeScreen()->refreshRequested();
     QTRY_VERIFY(!s.card()->updateLabel()->isVisibleTo(s.card()));
     QCOMPARE(s.window.updateWatcher()->reads(), 2);
-    QCOMPARE(s.card()->wizardButton()->text(), QStringLiteral("Uninstall"));
+    // No update: Sync is the main button (sync.md section 10), Update is not offered.
+    QVERIFY(s.card()->syncButton()->isVisibleTo(s.card()));
+    QVERIFY(!s.card()->wizardButton()->isVisibleTo(s.card()));
 
     // And comes back on the next Refresh.
     QVERIFY(writeIndex(channel.path(), QStringLiteral("0.4.0")));
@@ -553,7 +555,9 @@ void TstHomeWiring::aChannelThatFailsShowsNothing()
     QTRY_COMPARE(linesWith(s.window.journal(), QStringLiteral("No update")), 3);
 
     QVERIFY(!s.card()->updateLabel()->isVisibleTo(s.card()));
-    QCOMPARE(s.card()->wizardButton()->text(), QStringLiteral("Uninstall"));
+    // No update: Sync is the main button (sync.md section 10), Update is not offered.
+    QVERIFY(s.card()->syncButton()->isVisibleTo(s.card()));
+    QVERIFY(!s.card()->wizardButton()->isVisibleTo(s.card()));
     for (const journal::Entry &entry : s.window.journal()->entries())
         QVERIFY2(entry.level != journal::Level::Error, qPrintable(entry.text));
 }
@@ -594,7 +598,9 @@ void TstHomeWiring::afterAnUpdateTheCardOffersNoUpdate()
 
     emit s.window.wizard()->flowFinished(kPort);
     QTRY_VERIFY(!s.card()->updateLabel()->isVisibleTo(s.card()));
-    QCOMPARE(s.card()->wizardButton()->text(), QStringLiteral("Uninstall"));
+    // No update: Sync is the main button (sync.md section 10), Update is not offered.
+    QVERIFY(s.card()->syncButton()->isVisibleTo(s.card()));
+    QVERIFY(!s.card()->wizardButton()->isVisibleTo(s.card()));
     const auto *firmware = s.card()->findChild<QLabel *>(QStringLiteral("ipodFirmware"));
     QVERIFY(firmware);
     QCOMPARE(firmware->text(), QStringLiteral("TacetOS 0.3.0"));

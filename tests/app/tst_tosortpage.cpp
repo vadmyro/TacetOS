@@ -71,6 +71,8 @@ struct Fixture
     QHash<QString, TrackInfo> infos; // by file name
 
     Fixture() { root = QDir(area.path()).filePath(QStringLiteral("Lib")); }
+    // The window first: its library thread reads `infos` until it stops.
+    ~Fixture() { window.reset(); }
 
     void write(const QString &name, const QByteArray &bytes = "not really audio")
     {

@@ -111,6 +111,8 @@ struct Fixture
         tags[kPodcast] = info(QStringLiteral("Episode"), QStringLiteral("Host"), QString(),
                               QString(), 2020, 600000, {});
     }
+    // The window first: its library thread reads `tags` until it stops.
+    ~Fixture() { window.reset(); }
 
     bool open()
     {

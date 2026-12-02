@@ -99,6 +99,10 @@ private slots:
     void updateLineAndButton();
     void noUpdateWithoutAVersion();
     void resumeComesBeforeUpdate();
+    void syncOfferedCases_data();
+    void syncOfferedCases();
+    void syncButtonsOfTheTable();
+    void syncShowAndOtherSyncing();
 };
 
 void TestHome::initTestCase()
@@ -714,6 +718,132 @@ void TestHome::refreshSignal()
     // Still enabled with no iPod and with detection missing.
     screen.setDetectionAvailable(false);
     QVERIFY(screen.findChild<QPushButton *>("refreshButton")->isEnabled());
+}
+
+namespace {
+
+// A volume for the Sync cases of sync.md section 2.1.
+DetectedIpod syncIpod(const QString &filesystem = QStringLiteral("vfat"),
+                      FirmwareKind line = FirmwareKind::Tacetos)
+{
+    DetectedIpod ipod = ipodIn(IpodState::Ready);
+    ipod.firmwareLine.kind = line;
+    VolumeInfo volume;
+    volume.mountPoint = QStringLiteral("/run/media/ipod");
+    volume.filesystem = filesystem;
+    ipod.volume = volume;
+    return ipod;
+}
+
+} // namespace
+
+// Sync section 2.1: shown only on `ready`, FAT32, a firmware line of ours, and no progress file.
+void TestHome::syncOfferedCases_data()
+{
+    QTest::addColumn<int>("kind");
+    QTest::addColumn<QString>("filesystem");
+    QTest::addColumn<int>("line");
+    QTest::addColumn<bool>("progress");
+    QTest::addColumn<bool>("shown");
+
+    const int ready = int(ScreenKind::Ready);
+    const int tacetos = int(FirmwareKind::Tacetos);
+    QTest::newRow("vfat tacetos") << ready << "vfat" << tacetos << false << true;
+    QTest::newRow("msdos") << ready << "msdos" << tacetos << false << true;
+    QTest::newRow("fat32") << ready << "fat32" << tacetos << false << true;
+    QTest::newRow("custom") << ready << "vfat" << int(FirmwareKind::Custom) << false << true;
+    QTest::newRow("apple firmware")
+        << ready << "vfat" << int(FirmwareKind::Apple) << false << false;
+    QTest::newRow("hfs+") << ready << "hfsplus" << tacetos << false << false;
+    QTest::newRow("progress file") << ready << "vfat" << tacetos << true << false;
+    QTest::newRow("attention") << int(ScreenKind::Attention) << "vfat" << tacetos << false << false;
+    QTest::newRow("not mounted") << int(ScreenKind::NotMounted) << "vfat" << tacetos << false
+                                 << false;
+}
+
+void TestHome::syncOfferedCases()
+{
+    QFETCH(int, kind);
+    QFETCH(QString, filesystem);
+    QFETCH(int, line);
+    QFETCH(bool, progress);
+    QFETCH(bool, shown);
+
+    IpodCard card;
+    card.show();
+    card.setEntry(
+        entryOf(QStringLiteral("1-2"), ScreenKind(kind), syncIpod(filesystem, FirmwareKind(line))),
+        models(), kHost);
+    card.setWizardState(progress, false);
+    QCOMPARE(card.syncButton()->isVisibleTo(&card), shown);
+}
+
+// Sync section 10: the main button, except beside Update; Uninstall is secondary then.
+void TestHome::syncButtonsOfTheTable()
+{
+    IpodCard card;
+    card.show();
+    QSignalSpy actions(&card, &IpodCard::actionRequested);
+    card.setEntry(entryOf(QStringLiteral("1-2"), ScreenKind::Ready, syncIpod()), models(), kHost);
+    QVERIFY(card.syncButton()->isVisibleTo(&card));
+    QCOMPARE(card.syncButton()->text(), QStringLiteral("Sync"));
+    QCOMPARE(card.syncButton()->property("role").toString(), QStringLiteral("primary"));
+    QVERIFY(card.uninstallButton()->isVisibleTo(&card));
+    QCOMPARE(card.uninstallButton()->property("role").toString(), QStringLiteral("secondary"));
+    QVERIFY(!card.wizardButton()->isVisibleTo(&card));
+    // Eject, Show files, Uninstall, then Sync, left to right.
+    QVERIFY(card.ejectButton()->x() < card.openButton()->x());
+    QVERIFY(card.openButton()->x() < card.uninstallButton()->x());
+    QVERIFY(card.uninstallButton()->x() < card.syncButton()->x());
+    QVERIFY(card.syncButton()->isEnabled());
+    card.syncButton()->click();
+    QCOMPARE(actions.last().at(0).value<HomeAction>(), HomeAction::Sync);
+
+    // An update offered: Eject, Show files, Uninstall, Sync (secondary), Update (main).
+    card.setUpdate(QStringLiteral("0.3.0"));
+    QVERIFY(card.syncButton()->isVisibleTo(&card));
+    QCOMPARE(card.syncButton()->property("role").toString(), QStringLiteral("secondary"));
+    QCOMPARE(card.wizardButton()->text(), QStringLiteral("Update"));
+    QCOMPARE(card.wizardButton()->property("role").toString(), QStringLiteral("primary"));
+    QVERIFY(card.uninstallButton()->x() < card.syncButton()->x());
+    QVERIFY(card.syncButton()->x() < card.wizardButton()->x());
+    card.setUpdate(QString());
+
+    // Busy: the button stays, off.
+    card.setEntry(entryOf(QStringLiteral("1-2"), ScreenKind::Busy, syncIpod()), models(), kHost);
+    QVERIFY(card.syncButton()->isVisibleTo(&card));
+    QVERIFY(!card.syncButton()->isEnabled());
+}
+
+// Sync section 10: "Show the sync" alone while the window is open, and Sync off while another
+// iPod syncs.
+void TestHome::syncShowAndOtherSyncing()
+{
+    IpodCard card;
+    card.show();
+    QSignalSpy actions(&card, &IpodCard::actionRequested);
+    card.setEntry(entryOf(QStringLiteral("1-2"), ScreenKind::Ready, syncIpod()), models(), kHost);
+
+    card.setSyncState(false, true);
+    QVERIFY(card.syncButton()->isVisibleTo(&card));
+    QVERIFY(!card.syncButton()->isEnabled());
+    QVERIFY(!card.syncButton()->toolTip().isEmpty());
+    card.setSyncState(false, false);
+    QVERIFY(card.syncButton()->isEnabled());
+
+    card.setSyncState(true, false);
+    QCOMPARE(card.syncButton()->text(), QStringLiteral("Show the sync"));
+    QVERIFY(card.syncButton()->isEnabled());
+    QVERIFY(!card.ejectButton()->isVisibleTo(&card));
+    QVERIFY(!card.openButton()->isVisibleTo(&card));
+    QVERIFY(!card.uninstallButton()->isVisibleTo(&card));
+    QVERIFY(!card.wizardButton()->isVisibleTo(&card));
+    card.syncButton()->click();
+    QCOMPARE(actions.last().at(0).value<HomeAction>(), HomeAction::ShowSync);
+
+    card.setSyncState(false, false);
+    QCOMPARE(card.syncButton()->text(), QStringLiteral("Sync"));
+    QVERIFY(card.ejectButton()->isVisibleTo(&card));
 }
 
 QTEST_MAIN(TestHome)

@@ -37,6 +37,13 @@ target_link_libraries(tst_home_wiring PRIVATE tacetos_ui Qt6::Test)
 add_test(NAME tst_home_wiring COMMAND tst_home_wiring)
 set_tests_properties(tst_home_wiring PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The sync manager and the card, with a fake source, fake disk actions and a folder as the volume.
+qt_add_executable(tst_syncmanager tst_syncmanager.cpp)
+target_link_libraries(tst_syncmanager PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_syncmanager COMMAND tst_syncmanager)
+set_tests_properties(tst_syncmanager PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The window of the install wizard, with a runner whose steps are made by the test.
 qt_add_executable(tst_wizardwindow tst_wizardwindow.cpp)
 target_link_libraries(tst_wizardwindow PRIVATE tacetos_ui Qt6::Test)
