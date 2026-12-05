@@ -125,6 +125,9 @@ struct SyncRequest
     // The port of the iPod, for the journal.
     QString port;
     bool mirror = false;
+    // The playlists of the run (playlists.md section 7.4); none when `playlistStaging` is empty.
+    QString cacheFile;
+    QString playlistStaging;
     // The plan the user was shown. When it is set, the run is refused with `plan-changed` if
     // the removals of the new plan are not the same ones (section 7.3).
     std::optional<SyncPlan> shown;

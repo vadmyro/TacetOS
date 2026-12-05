@@ -25,6 +25,9 @@ struct SyncEntry
     // iPod side: the path as it is on the disk, only when it is not `path`, that is when
     // a `<name>.tacetos-case` is on it (section 4.6, the entry is listed under `<name>`).
     QString realPath;
+    // iPod side: a playlist directly in `Playlists/` that the app wrote (it has the mark,
+    // playlists.md section 7.4).
+    bool appMade = false;
 
     bool operator==(const SyncEntry &other) const;
 };

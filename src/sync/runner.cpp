@@ -98,11 +98,18 @@ private:
         const SyncListing ipod = listIpod(m_request.mountPoint);
         if (!ipod.readable)
             return refuse(QStringLiteral("ipod-not-ready"));
-        m_plan = planSync(library, ipod, m_request.mirror);
+        m_plan = planWithPlaylists(
+            library, ipod, m_request.mirror,
+            {m_request.libraryRoot, m_request.cacheFile, m_request.playlistStaging});
+        if (!m_plan.playlistsError.isEmpty())
+            return refuse(QStringLiteral("playlists-failed"));
         log(Level::Info, planLogText(m_plan, m_request.mirror));
         const QString skipped = skippedLogText(m_plan);
         if (!skipped.isEmpty())
             log(Level::Warning, skipped);
+        const QString playlists = playlistsLogText(m_plan);
+        if (!playlists.isEmpty())
+            log(Level::Info, playlists);
 
         // Section 7.3: nothing is removed that was not shown.
         if (m_request.shown && !sameRemovals(*m_request.shown, m_plan))

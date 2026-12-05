@@ -13,4 +13,4 @@ qt_add_library(tacet_sync STATIC
     syncconstants.h
 )
 target_include_directories(tacet_sync PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(tacet_sync PUBLIC Qt6::Core tacet_library tacet_journal)
+target_link_libraries(tacet_sync PUBLIC Qt6::Core tacet_library tacet_journal tacet_playlists)

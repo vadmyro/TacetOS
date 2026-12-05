@@ -8,8 +8,11 @@
 #include "walk.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <algorithm>
+#include <m3u.h>
+#include <playlistconstants.h>
 
 namespace tacetos::sync {
 
@@ -85,6 +88,17 @@ private:
     SyncListing &m_out;
 };
 
+// Playlists section 7.4 step 1. A file that cannot be read is not app-made.
+bool isAppPlaylist(const QString &path, const QString &absolute)
+{
+    if (parentPath(path).compare(QLatin1String("Playlists"), Qt::CaseInsensitive) != 0 ||
+        !path.endsWith(QLatin1String(".m3u8"), Qt::CaseInsensitive))
+        return false;
+    QFile file(absolute);
+    return file.open(QIODevice::ReadOnly) &&
+           playlists::hasAppMark(file.read(playlists::kPlaylistMarkBytes));
+}
+
 class IpodWalker
 {
 public:
@@ -130,6 +144,7 @@ public:
         } else if (entry.isFile()) {
             item.size = entry.size();
             item.modified = entry.lastModified().toMSecsSinceEpoch();
+            item.appMade = isAppPlaylist(item.path, entry.absoluteFilePath());
             m_out.entries.append(item);
         }
     }
@@ -152,7 +167,7 @@ bool SyncEntry::operator==(const SyncEntry &other) const
 {
     return path == other.path && isFolder == other.isFolder && size == other.size &&
            modified == other.modified && sourcePath == other.sourcePath &&
-           realPath == other.realPath;
+           realPath == other.realPath && appMade == other.appMade;
 }
 
 int comparePaths(const QString &a, const QString &b)
@@ -192,6 +207,10 @@ SyncListing listLibrary(const QString &root)
         entry.path = area;
         entry.isFolder = true;
         listing.entries.append(entry);
+        // The playlist folder is not sent as it is: the sync builds the iPod playlists
+        // (playlists.md section 7.4).
+        if (area == QLatin1String("Playlists"))
+            continue;
         const QFileInfo info(QDir(root).filePath(area));
         if (info.isSymLink())
             listing.links.append(area);

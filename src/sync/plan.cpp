@@ -8,6 +8,7 @@
 #include <QHash>
 #include <QSet>
 #include <algorithm>
+#include <forsync.h>
 
 namespace tacetos::sync {
 
@@ -159,9 +160,11 @@ bool PlannedSkip::operator==(const PlannedSkip &other) const
 
 bool SyncPlan::operator==(const SyncPlan &other) const
 {
-    return copies == other.copies && replaces == other.replaces && renames == other.renames &&
-           folders == other.folders && removals == other.removals && leftovers == other.leftovers &&
-           skipped == other.skipped && same == other.same && bytesToSend == other.bytesToSend &&
+    return playlists == other.playlists && playlistsError == other.playlistsError &&
+           playlistsLeftOut == other.playlistsLeftOut && copies == other.copies &&
+           replaces == other.replaces && renames == other.renames && folders == other.folders &&
+           removals == other.removals && leftovers == other.leftovers && skipped == other.skipped &&
+           same == other.same && bytesToSend == other.bytesToSend &&
            ipodUnreadable == other.ipodUnreadable;
 }
 
@@ -366,7 +369,10 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
             const SyncEntry &entry = ipodEntries.at(i);
             if (!entry.path.contains(QLatin1Char('/')) || caseLeftover.contains(i))
                 continue;
-            if (foldKey(firstComponent(entry.path)) == QLatin1String("playlists"))
+            // Of `Playlists/`, only a playlist the app wrote is ever removed.
+            const bool playlists =
+                foldKey(firstComponent(entry.path)) == QLatin1String("playlists");
+            if (playlists && (entry.isFolder || !entry.appMade))
                 continue;
             const QString key = foldKey(entry.path);
             const auto lib = libByKey.constFind(key);
@@ -379,7 +385,7 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
                 folderCandidates.append(&entry);
                 continue;
             }
-            if (isKept(entryName(entry.path))) {
+            if (!playlists && isKept(entryName(entry.path))) {
                 QString up = key;
                 while (up.contains(QLatin1Char('/'))) {
                     up = up.left(up.lastIndexOf(QLatin1Char('/')));
@@ -415,6 +421,106 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
         plan.removals = files + folders;
     }
     return plan;
+}
+
+bool PlaylistLeftOut::operator==(const PlaylistLeftOut &other) const
+{
+    return name == other.name && missing == other.missing && notSent == other.notSent &&
+           tooLong == other.tooLong;
+}
+
+namespace {
+
+bool isIpodPlaylist(const QString &path)
+{
+    return foldKey(parentPath(path)) == QLatin1String("playlists") &&
+           path.endsWith(QLatin1String(".m3u8"), Qt::CaseInsensitive);
+}
+
+} // namespace
+
+SyncPlan planWithPlaylists(const SyncListing &library, const SyncListing &ipod, bool mirror,
+                           const PlaylistSources &sources)
+{
+    if (sources.stagingFolder.isEmpty() || !library.readable)
+        return planSync(library, ipod, mirror);
+    const auto failed = [](const QString &error) {
+        SyncPlan plan;
+        plan.playlistsError = error.isEmpty() ? QStringLiteral("unknown error") : error;
+        return plan;
+    };
+    const playlists::CollectResult collected =
+        playlists::collectPlaylists(sources.libraryRoot, sources.cacheFile);
+    if (!collected.ok)
+        return failed(collected.error);
+
+    // The tracks the sync sends: every file of the library side that is not skipped.
+    QSet<QString> skipped;
+    const SyncPlan first = planSync(library, ipod, mirror);
+    for (const PlannedSkip &skip : first.skipped)
+        skipped.insert(foldKey(skip.path));
+    QHash<QString, QString> ipodPaths;
+    for (const SyncEntry &entry : library.entries) {
+        const QString key = foldKey(entry.path);
+        if (!entry.isFolder && !skipped.contains(key) && !isUnder(key, skipped))
+            ipodPaths.insert(entry.path, entry.path);
+    }
+
+    QStringList taken;
+    for (const SyncEntry &entry : ipod.entries) {
+        if (!entry.appMade && foldKey(parentPath(entry.path)) == QLatin1String("playlists"))
+            taken.append(entryName(entry.path));
+    }
+
+    const QList<playlists::IpodPlaylist> built =
+        playlists::buildIpodPlaylists(collected.playlists, ipodPaths, taken);
+    const playlists::StageResult staged = playlists::stagePlaylists(sources.stagingFolder, built);
+    if (!staged.ok)
+        return failed(staged.error);
+
+    SyncListing full = library;
+    for (const playlists::StagedPlaylist &file : staged.files) {
+        SyncEntry entry;
+        entry.path = QStringLiteral("Playlists/") + file.name;
+        entry.size = file.size;
+        entry.modified = file.modified;
+        entry.sourcePath = file.file;
+        full.entries.append(entry);
+    }
+    SyncPlan plan = planSync(full, ipod, mirror);
+    plan.playlists = static_cast<int>(built.size());
+    for (const playlists::IpodPlaylist &playlist : built) {
+        if (playlist.leftOut() > 0)
+            plan.playlistsLeftOut.append(
+                {playlist.name, playlist.missing, playlist.notSent, playlist.tooLong});
+    }
+    return plan;
+}
+
+QString playlistsLogText(const SyncPlan &plan)
+{
+    int sent = 0, removed = 0, missing = 0, notSent = 0, tooLong = 0;
+    for (const QList<PlannedFile> &list : {plan.copies, plan.replaces}) {
+        for (const PlannedFile &file : list)
+            sent += isIpodPlaylist(file.path);
+    }
+    for (const PlannedRemoval &removal : plan.removals)
+        removed += !removal.isFolder && isIpodPlaylist(removal.path);
+    for (const PlaylistLeftOut &left : plan.playlistsLeftOut) {
+        missing += left.missing;
+        notSent += left.notSent;
+        tooLong += left.tooLong;
+    }
+    if (plan.playlists == 0 && removed == 0)
+        return {};
+    return QStringLiteral("playlists: %1 sent, %2 unchanged, %3 removed, %4 missing, "
+                          "%5 not sent, %6 too long")
+        .arg(sent)
+        .arg(qMax(0, plan.playlists - sent))
+        .arg(removed)
+        .arg(missing)
+        .arg(notSent)
+        .arg(tooLong);
 }
 
 SpaceCheck checkSpace(const SyncPlan &plan, qint64 freeBytes, qint64 clusterSize)

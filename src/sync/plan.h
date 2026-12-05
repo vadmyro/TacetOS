@@ -75,6 +75,16 @@ struct PlannedSkip
     bool operator==(const PlannedSkip &other) const;
 };
 
+// Tracks left out of one iPod playlist (playlists.md section 7.3).
+struct PlaylistLeftOut
+{
+    QString name; // the iPod name
+    int missing = 0;
+    int notSent = 0;
+    int tooLong = 0;
+    bool operator==(const PlaylistLeftOut &other) const;
+};
+
 struct SyncPlan
 {
     QList<PlannedFile> copies;
@@ -85,6 +95,11 @@ struct SyncPlan
     QList<PlannedLeftover> leftovers;
     QList<PlannedSkip> skipped;
     int same = 0;
+    // The playlists (playlists.md section 7). `playlistsError` is set when they could not be
+    // staged: the plan is then refused and holds nothing else.
+    QString playlistsError;
+    int playlists = 0; // the iPod playlists of this run
+    QList<PlaylistLeftOut> playlistsLeftOut;
     qint64 bytesToSend = 0;
     int ipodUnreadable = 0; // iPod folders that could not be read (nothing below is removed)
 
@@ -98,6 +113,21 @@ struct SyncPlan
 
 // Section 4: `library` and `ipod` are the two sides, `mirror` the choice of section 7.2.
 SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirror);
+
+// Where the playlists of a sync come from. With an empty `stagingFolder` none is built.
+struct PlaylistSources
+{
+    QString libraryRoot;
+    QString cacheFile;
+    QString stagingFolder;
+};
+
+// Builds and stages the iPod playlists, adds them to the library side, then plans.
+SyncPlan planWithPlaylists(const SyncListing &library, const SyncListing &ipod, bool mirror,
+                           const PlaylistSources &sources);
+
+// The journal line of the playlists, empty when there is nothing to say.
+QString playlistsLogText(const SyncPlan &plan);
 
 // Section 5.
 struct SpaceCheck
