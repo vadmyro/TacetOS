@@ -84,6 +84,8 @@ if(UNIX)
     add_dependencies(tst_wizard_bootloader tacet-helper-killtest)
 endif()
 add_test(NAME tst_wizard_bootloader COMMAND tst_wizard_bootloader)
+# Among the longest tests: started first, so that a parallel run ends sooner.
+set_tests_properties(tst_wizard_bootloader PROPERTIES COST 40)
 
 # The bootloader of the iPod Classic (section 9): the runner, `classic-dfu` run
 # in this process on the fake system layer and the fake iPod in DFU mode of the

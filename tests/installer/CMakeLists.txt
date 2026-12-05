@@ -62,6 +62,8 @@ target_link_libraries(tst_installer_failure PRIVATE
     tacet_installer_testing tacet_fakepod Qt6::Test)
 
 add_test(NAME tst_installer_failure COMMAND tst_installer_failure)
+# Among the longest tests: started first, so that a parallel run ends sooner.
+set_tests_properties(tst_installer_failure PROPERTIES COST 40)
 
 qt_add_executable(tst_installer_format tst_installer_format.cpp)
 target_link_libraries(tst_installer_format PRIVATE

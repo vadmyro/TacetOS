@@ -18,6 +18,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -113,6 +114,18 @@ class TestFailure : public QObject
     Q_OBJECT
 
 private slots:
+    // The images are large and the temporary folder can be small (tmpfs with a
+    // quota): nothing is kept from one test to the next.
+    void cleanup()
+    {
+        const auto left = QDir(m_dir.path()).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+        for (const QFileInfo &f : left) {
+            if (f.isDir())
+                QDir(f.filePath()).removeRecursively();
+            else
+                QFile::remove(f.filePath());
+        }
+    }
     void aFaultAfterEveryWrite_data();
     void aFaultAfterEveryWrite();
     void verificationSeesWhatTheDiskHolds_data();
@@ -245,6 +258,8 @@ void TestFailure::aFaultAfterEveryWrite()
                                       .arg(v.torn)
                                       .arg(v.stays);
             const Img img = copyOf(original);
+            // One copy at a time. Declared before `disk`, so removed once it is closed.
+            const auto drop = qScopeGuard([&img] { QFile::remove(img.path); });
             const Run r = run(img, sc.op, file, n, v.torn, v.stays);
             const OperationResult &res = r.res;
             QVERIFY2(!res.ok, qPrintable(where));

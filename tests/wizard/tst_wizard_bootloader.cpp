@@ -613,6 +613,12 @@ private slots:
                 r->shutdown();
                 if (QTest::currentTestFailed())
                     return;
+                // A temporary folder held in memory would fill with the images and
+                // the backups of the cuts already checked.
+                QFile::remove(spec.path);
+                const QDir tmp(m_tmp.path());
+                for (const QString &dir : tmp.entryList({QStringLiteral("backups*")}, QDir::Dirs))
+                    QDir(tmp.filePath(dir)).removeRecursively();
             }
             perPoint << cuts;
         }

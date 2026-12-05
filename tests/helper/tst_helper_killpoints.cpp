@@ -228,10 +228,25 @@ private:
         return a;
     }
 
+    // One run is looked at at a time: the images and backups of the earlier ones
+    // would fill a temporary folder held in memory.
+    void dropEarlierRuns()
+    {
+        const QDir d(m_dir.path());
+        for (const QFileInfo &fi :
+             d.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (fi.isDir())
+                QDir(fi.filePath()).removeRecursively();
+            else
+                QFile::remove(fi.filePath());
+        }
+    }
+
     // Builds a fresh image, and runs the command of the scenario on it with the
     // kill point `kill` ("point:n", empty for none).
     bool run(const Scenario &sc, const QString &kill, Cut *cut)
     {
+        dropEarlierRuns();
         cut->pod = build(sc, &cut->image);
         if (!cut->pod.ok)
             return false;
