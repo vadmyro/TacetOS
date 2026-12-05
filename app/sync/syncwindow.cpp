@@ -196,7 +196,10 @@ void SyncWindow::buildPages(QStackedWidget *pages)
     removeRow_ = makeRow(QStringLiteral("syncRowRemove"), tr("To remove"), true, preview);
     skippedRow_ = makeRow(QStringLiteral("syncRowSkipped"), tr("Not sent"), true, preview);
     sameRow_ = makeRow(QStringLiteral("syncRowSame"), tr("Up to date"), false, preview);
-    for (Row *row : {&copyRow_, &replaceRow_, &removeRow_, &skippedRow_, &sameRow_}) {
+    // The whole line is its name: the count comes with each plan.
+    playlistsRow_ = makeRow(QStringLiteral("syncRowPlaylists"), {}, true, preview);
+    for (Row *row :
+         {&copyRow_, &replaceRow_, &removeRow_, &skippedRow_, &sameRow_, &playlistsRow_}) {
         previewLayout->addWidget(row->widget);
         if (row->list)
             previewLayout->addWidget(row->list);
@@ -380,9 +383,10 @@ void SyncWindow::refresh()
     const QString root = manager_.library().folder();
     const QString mount = manager_.mountPointOf(port_);
     const bool mirror = mirror_->isChecked();
-    QThread *thread = QThread::create([this, generation, root, mount, mirror] {
-        const sync::SyncPlan plan =
-            sync::planSync(sync::listLibrary(root), sync::listIpod(mount), mirror);
+    const sync::PlaylistSources playlists = manager_.playlistSources(port_);
+    QThread *thread = QThread::create([this, generation, root, mount, mirror, playlists] {
+        const sync::SyncPlan plan = sync::planWithPlaylists(
+            sync::listLibrary(root), sync::listIpod(mount), mirror, playlists);
         QMetaObject::invokeMethod(
             this,
             [this, generation, plan] {
@@ -407,7 +411,13 @@ void SyncWindow::showPlan(const sync::SyncPlan &plan)
                              ? tr("1 file waits in To sort. It is not sent.")
                              : tr("%1 files wait in To sort. They are not sent.").arg(inbox));
     toSortText_->parentWidget()->setVisible(inbox > 0);
-    upToDate_->setVisible(plan_.isEmpty());
+    const bool failed = !plan_.playlistsError.isEmpty();
+    upToDate_->setText(failed
+                           ? tr("The playlists could not be prepared: %1").arg(plan_.playlistsError)
+                           : tr("The iPod is up to date."));
+    upToDate_->setVisible(failed || plan_.isEmpty());
+    if (failed)
+        sync_->setEnabled(false);
     showPage(Page::Preview);
 }
 
@@ -466,6 +476,28 @@ void SyncWindow::fillRows()
         }
         skippedRow_.list->addItem(skip.path + QStringLiteral(": ") + reason);
     }
+
+    int leftOut = 0;
+    playlistsRow_.list->clear();
+    for (const sync::PlaylistLeftOut &playlist : plan_.playlistsLeftOut) {
+        QStringList reasons;
+        if (playlist.missing > 0)
+            reasons << tr("%1 not in your library").arg(playlist.missing);
+        if (playlist.notSent > 0)
+            reasons << tr("%1 not sent").arg(playlist.notSent);
+        if (playlist.tooLong > 0)
+            reasons << tr("%1 path too long").arg(playlist.tooLong);
+        leftOut += playlist.missing + playlist.notSent + playlist.tooLong;
+        if (!reasons.isEmpty())
+            playlistsRow_.list->addItem(playlist.name + QStringLiteral(": ") +
+                                        reasons.join(QStringLiteral(", ")));
+    }
+    playlistsRow_.widget->setVisible(leftOut > 0);
+    if (leftOut == 0)
+        playlistsRow_.list->setVisible(false);
+    playlistsRow_.name->setText(leftOut == 1
+                                    ? tr("Playlists: 1 track is not sent")
+                                    : tr("Playlists: %1 tracks are not sent").arg(leftOut));
 }
 
 void SyncWindow::fillSpace()
@@ -502,9 +534,9 @@ void SyncWindow::onSyncClicked()
             QMessageBox box(QMessageBox::Question, QString(),
                             removed == 1
                                 ? tr("Remove 1 file from the iPod? It is not in your library. "
-                                     "Playlists are never removed.")
+                                     "Playlists made on the iPod are never removed.")
                                 : tr("Remove %1 files from the iPod? They are not in your "
-                                     "library. Playlists are never removed.")
+                                     "library. Playlists made on the iPod are never removed.")
                                       .arg(removed),
                             QMessageBox::NoButton, this);
             QPushButton *remove = box.addButton(tr("Remove and sync"), QMessageBox::AcceptRole);
@@ -597,6 +629,8 @@ void SyncWindow::onFinished(const QString &port, const sync::SyncResult &result)
         if (result.reason == QLatin1String("plan-changed")) {
             showPlan(result.plan);
             changed_->setVisible(true);
+        } else if (result.reason == QLatin1String("playlists-failed")) {
+            showPlan(result.plan);
         } else if (result.reason == QLatin1String("library-unavailable")) {
             showLibraryNotReady(true);
         } else {

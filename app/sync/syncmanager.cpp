@@ -7,9 +7,11 @@
 #include "messages.h"
 #include "progress.h"
 
+#include <QDir>
 #include <QSettings>
 #include <QStorageInfo>
 #include <journal.h>
+#include <libraryconstants.h>
 
 using namespace tacetos::device;
 
@@ -145,6 +147,14 @@ SyncManager::VolumeSpace SyncManager::volumeSpace(const QString &port) const
     return space;
 }
 
+sync::PlaylistSources SyncManager::playlistSources(const QString &port) const
+{
+    const QDir data(library_.dataFolder());
+    return {library_.folder(), data.filePath(library::kCacheFile),
+            data.filePath(QStringLiteral("sync/playlists/") +
+                          wizard::ProgressStore::safeSerial(keyOf(port)))};
+}
+
 bool SyncManager::beginRun(const QString &port)
 {
     if (running())
@@ -186,6 +196,9 @@ bool SyncManager::startRun(const QString &port, bool mirror,
     request.port = port;
     request.mirror = mirror;
     request.shown = shown;
+    const sync::PlaylistSources playlists = playlistSources(port);
+    request.cacheFile = playlists.cacheFile;
+    request.playlistStaging = playlists.stagingFolder;
     const std::shared_ptr<std::atomic<bool>> present = present_;
     request.target.stillThere = [present] { return present->load(); };
     if (spaceSource_) {

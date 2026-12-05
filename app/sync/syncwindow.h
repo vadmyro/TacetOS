@@ -128,7 +128,7 @@ private:
     QLabel *comparing_ = nullptr;
     // Preview.
     QLabel *changed_ = nullptr;
-    Row copyRow_, replaceRow_, removeRow_, skippedRow_, sameRow_;
+    Row copyRow_, replaceRow_, removeRow_, skippedRow_, sameRow_, playlistsRow_;
     QLabel *after_ = nullptr;
     QLabel *noSpace_ = nullptr;
     QLabel *upToDate_ = nullptr;

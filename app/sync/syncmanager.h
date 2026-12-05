@@ -96,6 +96,9 @@ public:
 
     // Starts a run with its own worker. False when one runs, the iPod is not `ready` or the
     // library folder is not set; the reason is a line of the journal.
+    // Where the playlists of a sync of this iPod come from (playlists.md section 7.4).
+    sync::PlaylistSources playlistSources(const QString &port) const;
+
     bool startRun(const QString &port, bool mirror,
                   const std::optional<sync::SyncPlan> &shown = {});
     // The ends of a run, for a window that drives its own worker (and the tests): the hold, the
