@@ -11,7 +11,7 @@
 namespace tacetos::library {
 
 // Section 6.2: the version of the cache schema, in `PRAGMA user_version`.
-inline constexpr int kLibrarySchema = 1;
+inline constexpr int kLibrarySchema = 2;
 
 // Section 6.3: the version of the tag reader. A row read by an older one is read again.
 inline constexpr int kReaderVersion = 1;

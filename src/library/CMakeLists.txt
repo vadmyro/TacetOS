@@ -38,6 +38,8 @@ qt_add_library(tacet_library STATIC
     sortlayout.h
     tags.cpp
     tags.h
+    trackplace.cpp
+    trackplace.h
     tagwriter.cpp
     tagwriter.h
     walk.cpp

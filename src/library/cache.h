@@ -68,6 +68,8 @@ struct CachedTrack
     QString area; // inbox, music, podcasts, audiobooks
     QString format;
     TrackInfo info; // `grouping` split back into categories
+    // When a scan first saw the file, in milliseconds since 1970 UTC (playlists.md 6.5).
+    qint64 added = 0;
 };
 
 // One connection to the cache. A writer is made by the worker, a reader by a screen: each
@@ -99,7 +101,8 @@ public:
     UpdateResult update(const WalkResult &walk, const UpdateHooks &hooks = {});
 
     // Section 5.3: puts the row of one track back after its tags were written (the same job
-    // reads the file again). The row is replaced whole, with its categories.
+    // reads the file again). The row is replaced whole, with its categories, but keeps its
+    // `added` time; a track that had no row gets the time of now.
     bool refreshTrack(const WalkedFile &file, const TrackInfo &info);
 
     // Reads for the screens.
@@ -115,7 +118,7 @@ private:
     bool connect(const QString &filePath, bool readOnly);
     void disconnect();
     bool createSchema();
-    bool writeTrack(const WalkedFile &file, const TrackInfo &info);
+    bool writeTrack(const WalkedFile &file, const TrackInfo &info, qint64 added);
     bool deleteTracks(const QStringList &paths);
 
     QString m_connection;

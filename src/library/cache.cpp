@@ -5,6 +5,7 @@
 
 #include "libraryconstants.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -34,7 +35,8 @@ const QStringList &schemaStatements()
                        "year INTEGER NOT NULL, genre TEXT NOT NULL, composer TEXT NOT NULL, "
                        "grouping TEXT NOT NULL, duration_ms INTEGER NOT NULL, "
                        "bitrate_kbps INTEGER NOT NULL, sample_rate INTEGER NOT NULL, "
-                       "channels INTEGER NOT NULL, art TEXT NOT NULL)"),
+                       "channels INTEGER NOT NULL, art TEXT NOT NULL, "
+                       "added INTEGER NOT NULL)"),
         QStringLiteral("CREATE INDEX tracks_area ON tracks(area)"),
         QStringLiteral("CREATE TABLE categories ("
                        "path TEXT NOT NULL, name TEXT NOT NULL, key TEXT NOT NULL, "
@@ -88,7 +90,7 @@ void removeWithSidecars(const QString &filePath)
 const QString kTrackColumns = QStringLiteral(
     "path, area, format, size, modified, status, title, artist, album_artist, album, track, "
     "disc, year, genre, composer, grouping, duration_ms, bitrate_kbps, sample_rate, channels, "
-    "art");
+    "art, added");
 
 CachedTrack trackFromRow(const QSqlQuery &query)
 {
@@ -115,6 +117,7 @@ CachedTrack trackFromRow(const QSqlQuery &query)
     info.sampleRate = query.value(18).toInt();
     info.channels = query.value(19).toInt();
     info.art = artFromName(query.value(20).toString());
+    row.added = query.value(21).toLongLong();
     return row;
 }
 
@@ -396,12 +399,12 @@ QStringList LibraryCache::categories(const QString &path) const
     return names;
 }
 
-bool LibraryCache::writeTrack(const WalkedFile &file, const TrackInfo &info)
+bool LibraryCache::writeTrack(const WalkedFile &file, const TrackInfo &info, qint64 added)
 {
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(
         QStringLiteral("INSERT OR REPLACE INTO tracks (%1) VALUES (%2)")
-            .arg(kTrackColumns, QStringList(21, QStringLiteral("?")).join(QLatin1Char(','))));
+            .arg(kTrackColumns, QStringList(22, QStringLiteral("?")).join(QLatin1Char(','))));
     query.addBindValue(file.path);
     query.addBindValue(areaName(file.area));
     query.addBindValue(file.format);
@@ -423,6 +426,7 @@ bool LibraryCache::writeTrack(const WalkedFile &file, const TrackInfo &info)
     query.addBindValue(info.sampleRate);
     query.addBindValue(info.channels);
     query.addBindValue(artName(info.art));
+    query.addBindValue(added);
     if (!query.exec()) {
         m_error = query.lastError().text();
         return false;
@@ -449,7 +453,10 @@ bool LibraryCache::writeTrack(const WalkedFile &file, const TrackInfo &info)
 
 bool LibraryCache::refreshTrack(const WalkedFile &file, const TrackInfo &info)
 {
-    return m_open && writeTrack(file, info);
+    if (!m_open)
+        return false;
+    const std::optional<CachedTrack> before = track(file.path);
+    return writeTrack(file, info, before ? before->added : QDateTime::currentMSecsSinceEpoch());
 }
 
 bool LibraryCache::deleteTracks(const QStringList &paths)
@@ -471,6 +478,8 @@ bool LibraryCache::deleteTracks(const QStringList &paths)
 
 UpdateResult LibraryCache::update(const WalkResult &walk, const UpdateHooks &hooks)
 {
+    // The `added` time of the files first seen by this scan (playlists.md section 6.5).
+    const qint64 startedAt = QDateTime::currentMSecsSinceEpoch();
     UpdateResult result;
     ScanCounts &counts = result.counts;
     counts.listed = static_cast<int>(walk.files.size());
@@ -496,15 +505,17 @@ UpdateResult LibraryCache::update(const WalkResult &walk, const UpdateHooks &hoo
     {
         qint64 size;
         qint64 modified;
+        qint64 added;
     };
     QHash<QString, Known> known;
     {
         QSqlQuery query(db);
-        if (!query.exec(QStringLiteral("SELECT path, size, modified FROM tracks")))
+        if (!query.exec(QStringLiteral("SELECT path, size, modified, added FROM tracks")))
             return fail({});
         while (query.next())
             known.insert(query.value(0).toString(),
-                         {query.value(1).toLongLong(), query.value(2).toLongLong()});
+                         {query.value(1).toLongLong(), query.value(2).toLongLong(),
+                          query.value(3).toLongLong()});
     }
     const bool readerChanged = meta(QStringLiteral("reader")) != QString::number(m_readerVersion);
 
@@ -538,6 +549,23 @@ UpdateResult LibraryCache::update(const WalkResult &walk, const UpdateHooks &hoo
         if (!underSkipped)
             gone.append(it.key());
     }
+    // The `added` times of the deleted rows, by size and modification time: a new row that
+    // matches only one of them is that file, moved.
+    QMultiHash<QPair<qint64, qint64>, qint64> goneAdded;
+    for (const QString &path : std::as_const(gone)) {
+        const Known row = known.value(path);
+        goneAdded.insert({row.size, row.modified}, row.added);
+    }
+    const auto addedOf = [&](const WalkedFile &file) {
+        const auto it = known.constFind(file.path);
+        if (it != known.constEnd())
+            return it->added;
+        // A new or rebuilt cache: the library exists already.
+        if (known.isEmpty())
+            return file.modified;
+        const QList<qint64> moved = goneAdded.values({file.size, file.modified});
+        return moved.size() == 1 ? moved.first() : startedAt;
+    };
     if (!gone.isEmpty()) {
         if (!db.transaction())
             return fail({});
@@ -571,7 +599,7 @@ UpdateResult LibraryCache::update(const WalkResult &walk, const UpdateHooks &hoo
             inBatch = true;
         }
         const TrackInfo info = readFile(QDir(m_root).filePath(file.path));
-        if (!writeTrack(file, info)) {
+        if (!writeTrack(file, info, addedOf(file))) {
             db.rollback();
             return fail({});
         }
