@@ -72,8 +72,9 @@ private slots:
         touch(root.path(), "Music/keep.mp3");
         touch(root.path(), "Playlists/mix.m3u8");
         const SyncListing listing = listLibrary(root.path());
-        QCOMPARE(paths(listing), (QStringList{"Audiobooks", "Music", "Music/keep.mp3", "Playlists",
-                                              "Playlists/mix.m3u8", "Podcasts"}));
+        // The playlist folder of the library is not walked (playlists.md section 7.4).
+        QCOMPARE(paths(listing),
+                 (QStringList{"Audiobooks", "Music", "Music/keep.mp3", "Playlists", "Podcasts"}));
         QVERIFY(listing.links.isEmpty());
         QVERIFY(listing.unreadable.isEmpty());
     }
