@@ -174,3 +174,10 @@ target_link_libraries(tst_tosortpage PRIVATE tacetos_ui Qt6::Test)
 
 add_test(NAME tst_tosortpage COMMAND tst_tosortpage)
 set_tests_properties(tst_tosortpage PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The playlists of the library: the section of the sidebar, the page, the menus, the import.
+qt_add_executable(tst_playlistscreens tst_playlistscreens.cpp)
+target_link_libraries(tst_playlistscreens PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_playlistscreens COMMAND tst_playlistscreens)
+set_tests_properties(tst_playlistscreens PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -156,6 +156,7 @@ private slots:
     void realRunOfAnEmptyLibrary();
     void libraryNotReadyPage();
     void previewLists();
+    void previewTellsTheTracksLeftOutOfPlaylists();
     void previewMirrorBoxAndSpace();
     void upToDatePage();
     void removalQuestionAndRun();
@@ -573,6 +574,27 @@ void TstSyncManager::previewLists()
     QSignalSpy toSort(manager, &SyncManager::toSortRequested);
     child<QPushButton>(window, "syncToSortShow")->click();
     QCOMPARE(toSort.size(), 1);
+}
+
+// playlists.md section 9.6: the line of the tracks left out, and its Show.
+void TstSyncManager::previewTellsTheTracksLeftOutOfPlaylists()
+{
+    Setup s(models_);
+    writeFile(QDir(s.library).filePath(QStringLiteral("Music/one.mp3")));
+    writeFile(QDir(s.library).filePath(QStringLiteral("Playlists/Run.m3u8")),
+              QByteArray("#EXTM3U\n../Music/gone.mp3\n../Music/lost.mp3\n"));
+    SyncWindow *window = s.manager()->open(kPort);
+    QVERIFY(window);
+    QTRY_COMPARE(window->page(), SyncWindow::Page::Preview);
+    QVERIFY(child<QWidget>(window, "syncRowPlaylists")->isVisibleTo(window));
+    QCOMPARE(child<QLabel>(window, "syncRowPlaylistsName")->text(),
+             QStringLiteral("Playlists: 2 tracks are not sent"));
+    QListWidget *list = child<QListWidget>(window, "syncRowPlaylistsList");
+    QVERIFY(!list->isVisibleTo(window));
+    child<QPushButton>(window, "syncRowPlaylistsShow")->click();
+    QVERIFY(list->isVisibleTo(window));
+    QCOMPARE(list->count(), 1);
+    QCOMPARE(list->item(0)->text(), QStringLiteral("Run.m3u8: 2 not in your library"));
 }
 
 // Sections 7.2, 5 and 9.4: the mirror box makes the plan again; no room turns Sync off.
