@@ -139,7 +139,7 @@ private slots:
                                      table + "'")
                          .toString(),
                      table);
-        QCOMPARE(sql(m_file, "SELECT COUNT(*) FROM pragma_table_info('tracks')").toInt(), 21);
+        QCOMPARE(sql(m_file, "SELECT COUNT(*) FROM pragma_table_info('tracks')").toInt(), 22);
         QCOMPARE(sql(m_file, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND "
                              "name IN ('tracks_area', 'categories_key')")
                      .toInt(),
@@ -496,6 +496,61 @@ private slots:
         QCOMPARE(scan(*cache).counts.unchanged, 1);
         QCOMPARE(m_reads, 0);
         QVERIFY(!QFileInfo::exists(m_file + ".bad"));
+    }
+
+    // The `added` times (docs/specs/playlists.md section 6.5).
+    void addedTimes()
+    {
+        const auto at = [](qint64 seconds) {
+            return QDateTime::fromSecsSinceEpoch(1600000000 + seconds);
+        };
+        const QDir root(m_root);
+        writeFile(m_root, "Music/a.mp3", "a");
+        writeFile(m_root, "Music/b.mp3", "bb");
+        setModified(root.filePath("Music/a.mp3"), at(0));
+        setModified(root.filePath("Music/b.mp3"), at(10));
+        std::unique_ptr<LibraryCache> cache(open());
+        QVERIFY(cache);
+        const auto added = [&cache](const QString &path) {
+            const auto row = cache->track(path);
+            return row ? row->added : qint64(-1);
+        };
+
+        // A new cache: the modification times.
+        scan(*cache);
+        QCOMPARE(added("Music/a.mp3"), at(0).toMSecsSinceEpoch());
+        QCOMPARE(added("Music/b.mp3"), at(10).toMSecsSinceEpoch());
+
+        // A later file: the time of the scan. A moved file and a changed one keep theirs.
+        writeFile(m_root, "Music/c.mp3", "ccc");
+        setModified(root.filePath("Music/c.mp3"), at(20));
+        QVERIFY(root.mkpath("Music/moved"));
+        QVERIFY(QFile::rename(root.filePath("Music/a.mp3"), root.filePath("Music/moved/a.mp3")));
+        writeFile(m_root, "Music/b.mp3", "bbbb");
+        const qint64 before = QDateTime::currentMSecsSinceEpoch();
+        scan(*cache);
+        QVERIFY(added("Music/c.mp3") >= before);
+        QVERIFY(added("Music/c.mp3") <= QDateTime::currentMSecsSinceEpoch());
+        QCOMPARE(added("Music/moved/a.mp3"), at(0).toMSecsSinceEpoch());
+        QCOMPARE(added("Music/b.mp3"), at(10).toMSecsSinceEpoch());
+
+        // A tag write reads the row again and keeps it.
+        const WalkResult walk = walkLibrary(m_root);
+        for (const WalkedFile &file : walk.files)
+            QVERIFY(cache->refreshTrack(file, TrackInfo()));
+        QCOMPARE(added("Music/b.mp3"), at(10).toMSecsSinceEpoch());
+
+        // Two deleted rows of one size and time: which one moved is not known.
+        writeFile(m_root, "Music/d.mp3", "dddddd");
+        writeFile(m_root, "Music/e.mp3", "eeeeee");
+        setModified(root.filePath("Music/d.mp3"), at(30));
+        setModified(root.filePath("Music/e.mp3"), at(30));
+        scan(*cache);
+        QVERIFY(QFile::remove(root.filePath("Music/d.mp3")));
+        QVERIFY(QFile::rename(root.filePath("Music/e.mp3"), root.filePath("Music/f.mp3")));
+        const qint64 later = QDateTime::currentMSecsSinceEpoch();
+        scan(*cache);
+        QVERIFY(added("Music/f.mp3") >= later);
     }
 };
 
