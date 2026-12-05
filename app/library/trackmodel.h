@@ -5,6 +5,7 @@
 
 #include "cache.h"
 #include "settings.h"
+#include "trackplace.h"
 
 #include <QAbstractTableModel>
 #include <QCollator>
@@ -17,18 +18,9 @@ namespace tacetos {
 
 class ThumbnailCache;
 
-// The place of a track (docs/specs/library-screens.md section 1): both names exactly as in the
-// lists of the settings, the genre only, or nothing.
-struct TrackPlace
-{
-    QString genre;
-    QString language;
-};
-
-// A track under `Music/<Genre>/<Language>/` has that genre and that language; one under
-// `Music/<Genre>/` whose next folder is not a language has the genre only; any other track has
-// no place. `path` is relative to the root.
-TrackPlace placeOfTrack(const QString &path, const library::LibrarySettings &settings);
+// The place of a track (docs/specs/library-screens.md section 1), see `trackplace.h`.
+using library::placeOfTrack;
+using library::TrackPlace;
 
 // Section 5.2, in the order of the table.
 enum class TrackColumn {
@@ -148,6 +140,11 @@ public:
     };
 
     explicit TrackFilterModel(QObject *parent = nullptr);
+
+    // A row is dragged to a playlist as its path (playlists.md 9.4).
+    Qt::ItemFlags flags(const QModelIndex &index) const override;
+    QStringList mimeTypes() const override;
+    QMimeData *mimeData(const QModelIndexList &indexes) const override;
 
     TrackModel *trackModel() const { return source_; }
     void setTrackModel(TrackModel *model);

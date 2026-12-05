@@ -34,6 +34,10 @@ public:
     QPushButton *item(MainPage page) const { return items_[int(page)]; }
     MainPage current() const { return current_; }
     void setCurrent(MainPage page);
+    // No item of the four pages keeps its mark: a playlist is shown.
+    void clearCurrent();
+    // The Playlists section, under Rules (playlists.md 9.1).
+    void setPlaylistSection(QWidget *section);
 
     // Without a library, only iPods is shown.
     void setLibraryShown(bool shown);
@@ -65,6 +69,7 @@ private:
     MainPage current_ = MainPage::Ipods;
     bool libraryShown_ = true;
     bool libraryReady_ = true;
+    QWidget *playlists_ = nullptr;
     QWidget *status_;
     QLabel *first_;
     QLabel *second_;

@@ -94,6 +94,13 @@ public:
     // (null with no selection). The page owns them.
     QMenu *makeHeaderMenu();
     QMenu *makeRowMenu();
+    // The same menu for these tracks, also used by the page of a playlist.
+    QMenu *makeRowMenu(const QStringList &paths);
+    // Adds the entries of the playlists to that menu (playlists.md 9.4).
+    void setRowMenuExtender(std::function<void(QMenu *, const QStringList &)> extender)
+    {
+        menuExtender_ = std::move(extender);
+    }
 
     // Section 5.7: the same writes as the editor of section 7.4. Adds or removes `category`
     // to every selected track, one write per track.
@@ -111,6 +118,9 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void setCategory(const QStringList &paths, const QString &category, bool on);
+    void showInFileManager(const QStringList &paths);
+    std::function<void(QMenu *, const QStringList &)> menuExtender_;
     void buildFilters();
     void applyFilters();
     void updateFooter();

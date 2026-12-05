@@ -132,8 +132,30 @@ void LibrarySidebar::setCurrent(MainPage page)
     }
 }
 
+void LibrarySidebar::clearCurrent()
+{
+    for (int i = 0; i < 4; ++i) {
+        items_[i]->setChecked(false);
+        names_[i]->setFont(fontFor(TextStyle::Body));
+    }
+}
+
+void LibrarySidebar::setPlaylistSection(QWidget *section)
+{
+    auto *column = static_cast<QVBoxLayout *>(layout());
+    // It takes the room between Rules and the status of the scan, in place of the stretch.
+    const int at = column->indexOf(status_);
+    delete column->takeAt(at - 1);
+    column->insertWidget(at - 1, section, 1);
+    playlists_ = section;
+    section->setVisible(libraryShown_);
+    section->setEnabled(libraryReady_);
+}
+
 void LibrarySidebar::setLibraryShown(bool shown)
 {
+    if (playlists_)
+        playlists_->setVisible(shown);
     libraryShown_ = shown;
     for (int i = 1; i < 4; ++i)
         items_[i]->setVisible(shown);
@@ -143,6 +165,8 @@ void LibrarySidebar::setLibraryShown(bool shown)
 void LibrarySidebar::setLibraryReady(bool ready)
 {
     libraryReady_ = ready;
+    if (playlists_)
+        playlists_->setEnabled(ready);
     items_[int(MainPage::ToSort)]->setEnabled(ready);
     items_[int(MainPage::Rules)]->setEnabled(ready);
     for (int i = 2; i < 4; ++i)

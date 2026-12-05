@@ -13,6 +13,7 @@
 #include <QFont>
 #include <QGuiApplication>
 #include <QLocale>
+#include <QMimeData>
 #include <QPalette>
 #include <QRegularExpression>
 #include <algorithm>
@@ -69,21 +70,6 @@ QString fileTitle(const QString &path)
 }
 
 } // namespace
-
-TrackPlace placeOfTrack(const QString &path, const LibrarySettings &settings)
-{
-    TrackPlace place;
-    const QStringList parts = path.split(QLatin1Char('/'));
-    // `Music/<Genre>/<file>` at least, and a language needs a folder of its own.
-    if (parts.size() < 3 || parts.at(0) != areaFolder(Area::Music))
-        return place;
-    if (!settings.genres.contains(parts.at(1)))
-        return place;
-    place.genre = parts.at(1);
-    if (parts.size() >= 4 && settings.languages.contains(parts.at(2)))
-        place.language = parts.at(2);
-    return place;
-}
 
 bool columnShownAtFirst(TrackColumn column)
 {
@@ -432,6 +418,30 @@ qint64 TrackModel::totalSize(const QList<int> &rows) const
             total += rows_.at(row).track.info.size;
     }
     return total;
+}
+
+Qt::ItemFlags TrackFilterModel::flags(const QModelIndex &index) const
+{
+    const Qt::ItemFlags own = QSortFilterProxyModel::flags(index);
+    return index.isValid() ? own | Qt::ItemIsDragEnabled : own;
+}
+
+QStringList TrackFilterModel::mimeTypes() const
+{
+    return {QStringLiteral("application/x-tacetos-tracks")};
+}
+
+QMimeData *TrackFilterModel::mimeData(const QModelIndexList &indexes) const
+{
+    // In the order of the screen, one line per track.
+    QMap<int, QString> rows;
+    for (const QModelIndex &index : indexes)
+        rows.insert(index.row(), index.data(TrackModel::PathRole).toString());
+    if (rows.isEmpty())
+        return nullptr;
+    auto *data = new QMimeData;
+    data->setData(mimeTypes().first(), QStringList(rows.values()).join(u'\n').toUtf8());
+    return data;
 }
 
 TrackFilterModel::TrackFilterModel(QObject *parent) : QSortFilterProxyModel(parent)

@@ -170,6 +170,8 @@ LibraryPage::LibraryPage(LibraryController *controller, QWidget *parent)
     table_->horizontalHeader()->setStretchLastSection(false);
     table_->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
     table_->setSortingEnabled(true);
+    table_->setDragEnabled(true);
+    table_->setDragDropMode(QAbstractItemView::DragOnly);
     table_->setContextMenuPolicy(Qt::CustomContextMenu);
     table_->installEventFilter(this);
     stack_->addWidget(table_);
@@ -537,7 +539,11 @@ void LibraryPage::showHeaderMenu(const QPoint &pos)
 
 QMenu *LibraryPage::makeRowMenu()
 {
-    const QStringList paths = selectedPaths();
+    return makeRowMenu(selectedPaths());
+}
+
+QMenu *LibraryPage::makeRowMenu(const QStringList &paths)
+{
     if (paths.isEmpty())
         return nullptr;
     delete menu_;
@@ -574,15 +580,17 @@ QMenu *LibraryPage::makeRowMenu()
         if (state == Qt::PartiallyChecked)
             action->setIcon(partialIcon(dash));
         // A click adds the category to every track, unless every track has it.
-        connect(action, &QAction::triggered, this, [this, category, state] {
-            setCategoryOfSelection(category, state != Qt::Checked);
+        connect(action, &QAction::triggered, this, [this, paths, category, state] {
+            setCategory(paths, category, state != Qt::Checked);
         });
     }
     categories->setEnabled(!known.isEmpty());
 
     QAction *show = menu_->addAction(ltr("Show in the file manager"));
     show->setObjectName(QStringLiteral("showInFileManager"));
-    connect(show, &QAction::triggered, this, &LibraryPage::showFirstInFileManager);
+    connect(show, &QAction::triggered, this, [this, paths] { showInFileManager(paths); });
+    if (menuExtender_)
+        menuExtender_(menu_, paths);
     return menu_;
 }
 
@@ -599,7 +607,11 @@ void LibraryPage::showRowMenu(const QPoint &pos)
 
 void LibraryPage::showFirstInFileManager()
 {
-    const QStringList paths = selectedPaths();
+    showInFileManager(selectedPaths());
+}
+
+void LibraryPage::showInFileManager(const QStringList &paths)
+{
     if (paths.isEmpty())
         return;
     const QString folder =
@@ -614,8 +626,12 @@ void LibraryPage::showFirstInFileManager()
 // end or removed. It never moves a track.
 void LibraryPage::setCategoryOfSelection(const QString &category, bool on)
 {
+    setCategory(selectedPaths(), category, on);
+}
+
+void LibraryPage::setCategory(const QStringList &paths, const QString &category, bool on)
+{
     LibraryWorker *worker = controller_->worker();
-    const QStringList paths = selectedPaths();
     if (!worker || paths.isEmpty() || !writeJobs_.isEmpty())
         return;
     writeResults_.clear();
