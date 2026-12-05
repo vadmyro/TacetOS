@@ -38,6 +38,8 @@ class HomeScreen;
 class LibraryController;
 class LibraryEmpty;
 class LibraryPage;
+class PlaylistPage;
+class PlaylistSection;
 class RulesPage;
 class ToSortPage;
 class LibraryFrame;
@@ -109,6 +111,8 @@ public:
     RulesPage *rulesPage() const { return rulesPage_; }
     ToSortPage *toSortPage() const { return toSortPage_; }
     LibraryPage *libraryPage() const { return libraryPage_; }
+    PlaylistSection *playlistSection() const { return playlistSection_; }
+    PlaylistPage *playlistPage() const { return playlistPage_; }
     // The page of each entry of the sidebar, and its header button (none on Rules).
     QWidget *pageWidget(MainPage page) const;
     QPushButton *headerButton(MainPage page) const;
@@ -159,6 +163,10 @@ private:
     LibraryEmpty *libraryEmpty_ = nullptr;
     RulesPage *rulesPage_ = nullptr;
     ToSortPage *toSortPage_ = nullptr;
+    void wirePlaylists();
+    void importPlaylists();
+    PlaylistSection *playlistSection_ = nullptr;
+    PlaylistPage *playlistPage_ = nullptr;
     LibraryPage *libraryPage_ = nullptr;
     // The header button of Library and To sort, made by `attachLibrary`.
     QPushButton *rescan_ = nullptr;

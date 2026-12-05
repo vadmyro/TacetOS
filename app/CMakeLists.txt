@@ -27,6 +27,14 @@ qt_add_library(tacetos_ui STATIC
     library/librarypage.h
     library/librarysidebar.cpp
     library/librarysidebar.h
+    playlists/importdialog.cpp
+    playlists/importdialog.h
+    playlists/playlistpage.cpp
+    playlists/playlistpage.h
+    playlists/playlistsection.cpp
+    playlists/playlistsection.h
+    playlists/ruleseditor.cpp
+    playlists/ruleseditor.h
     home/bootlogodialog.cpp
     home/bootlogodialog.h
     home/healthwatcher.cpp
@@ -83,7 +91,8 @@ qt_add_library(tacetos_ui STATIC
 target_include_directories(tacetos_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(tacetos_ui PUBLIC TACETOS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(tacetos_ui PUBLIC Qt6::Widgets Qt6::Svg tacet_device tacet_journal tacet_wizard
-    tacet_update tacet_bootlogo tacet_health tacet_library tacet_sync)
+    tacet_update tacet_bootlogo tacet_health tacet_library tacet_sync
+    tacet_playlists)
 
 # The drawings of the models, read as :/models/<id>.svg (resources/models/README.md).
 qt_add_resources(tacetos_ui drawings

@@ -17,14 +17,19 @@
 #include "library/tageditor.h"
 #include "library/tosortpage.h"
 #include "library/trackmodel.h"
+#include "playlists/importdialog.h"
+#include "playlists/playlistpage.h"
+#include "playlists/playlistsection.h"
 #include "style/appfont.h"
 
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeySequence>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
@@ -276,6 +281,7 @@ void MainWindow::attachLibrary(const QString &dataFolder)
         });
     }
 
+    wirePlaylists(); // after the four pages: its page comes last
     sidebar_->setLibraryShown(true);
     library_->start();
     showLibraryState();
@@ -371,6 +377,8 @@ void MainWindow::showPage(MainPage page)
         return;
     pages_->setCurrentWidget(widget);
     sidebar_->setCurrent(page);
+    if (playlistSection_)
+        playlistSection_->clearSelection();
     QPushButton *shown = headerButton(page);
     for (QPushButton *button : {home_->refreshButton(), rescan_}) {
         if (button)
@@ -392,6 +400,84 @@ void MainWindow::refreshCurrentPage()
     case MainPage::Rules:
         break;
     }
+}
+
+// Playlists section 9: the section of the sidebar, the page of a playlist and the import.
+void MainWindow::wirePlaylists()
+{
+    playlistSection_ = new PlaylistSection(library_.get(), libraryPage_->model(), sidebar_);
+    sidebar_->setPlaylistSection(playlistSection_);
+    playlistPage_ = new PlaylistPage(playlistSection_, pages_);
+    pages_->addWidget(playlistPage_);
+
+    connect(playlistSection_, &PlaylistSection::playlistSelected, this,
+            [this](const QString &path) {
+                playlistPage_->showPlaylist(path);
+                pages_->setCurrentWidget(playlistPage_);
+                sidebar_->clearCurrent();
+                for (QPushButton *button : {home_->refreshButton(), rescan_}) {
+                    if (button)
+                        button->setVisible(false);
+                }
+            });
+    // A rename, a move or a delete: the page follows the tree.
+    connect(playlistSection_, &PlaylistSection::refreshed, this, [this] {
+        if (pages_->currentWidget() != playlistPage_)
+            return;
+        const QString selected = playlistSection_->selected();
+        if (selected.isEmpty() && playlistSection_->item(playlistPage_->path()))
+            playlistSection_->select(playlistPage_->path()); // a `.m3u` became a `.m3u8`
+        else if (selected.isEmpty())
+            showPage(MainPage::Library);
+        else if (selected != playlistPage_->path())
+            playlistPage_->showPlaylist(selected);
+    });
+    connect(library_.get(), &LibraryController::stateChanged, this, [this] {
+        if (library_->state() == library::LibraryState::Ready)
+            playlistSection_->refresh();
+        else if (pages_->currentWidget() == playlistPage_)
+            showPage(MainPage::Library);
+    });
+    // Sent after each scan, sort, tag write and rules job.
+    connect(library_.get(), &LibraryController::tracksChanged, playlistSection_,
+            &PlaylistSection::refresh);
+    libraryPage_->setRowMenuExtender([this](QMenu *menu, const QStringList &tracks) {
+        playlistSection_->extendTrackMenu(menu, tracks);
+    });
+    connect(playlistPage_, &PlaylistPage::trackMenuRequested, this,
+            [this](const QStringList &tracks, const QPoint &position) {
+                if (QMenu *menu = libraryPage_->makeRowMenu(tracks))
+                    menu->popup(position);
+            });
+    connect(playlistSection_, &PlaylistSection::importRequested, this,
+            &MainWindow::importPlaylists);
+    playlistSection_->refresh();
+}
+
+void MainWindow::importPlaylists()
+{
+    QMessageBox box(QMessageBox::Question, tr("Import playlists..."), tr("Import playlists..."),
+                    QMessageBox::Cancel, this);
+    const QPushButton *files = box.addButton(tr("Choose files"), QMessageBox::ActionRole);
+    const QPushButton *folder = box.addButton(tr("Choose a folder"), QMessageBox::ActionRole);
+    box.exec();
+    QStringList sources;
+    if (box.clickedButton() == files) {
+        sources = QFileDialog::getOpenFileNames(this, tr("Choose files"));
+    } else if (box.clickedButton() == folder) {
+        const QString chosen = QFileDialog::getExistingDirectory(this, tr("Choose a folder"));
+        if (!chosen.isEmpty())
+            sources << chosen;
+    }
+    if (sources.isEmpty() || !playlistSection_->store())
+        return;
+    auto *dialog = new ImportDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setModal(true);
+    connect(dialog, &ImportDialog::imported, playlistSection_, &PlaylistSection::refresh);
+    dialog->show();
+    dialog->start(sources, playlistSection_->root(), playlistSection_->index(),
+                  library_->journal());
 }
 
 QString MainWindow::quitRefusal() const
