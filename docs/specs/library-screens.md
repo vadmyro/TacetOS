@@ -171,7 +171,7 @@ Three combo boxes, each one with "All ..." first. A row is shown when it passes 
 - Selection of several rows with Ctrl and Shift, Ctrl+A for all the rows shown.
 - **Double click** or **Enter**: the tag editor (section 7) on the selected rows.
 - **Right click**: a menu with "Edit tags...", "Categories" (a sub menu: a check box per known category, checked when every selected track has it, partly checked when some have it; a click adds it to all or removes it from all, as a write of section 7.4), and "Show in the file manager" (the folder of the first selected track, `openFolderInFileManager`).
-- Dragging rows to a playlist is P7.5 (`playlists.md`).
+- "Add to playlist", "Make a playlist of a folder" and the drag of rows to a playlist: `playlists.md` section 9.4. The sidebar gets a Playlists section under Rules (`playlists.md` section 9.1).
 
 ## 6. Cover art
 

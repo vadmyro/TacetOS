@@ -22,7 +22,7 @@ The library holds these entries, all created when missing:
 | `Music/` | Sorted music, `Music/<Genre>/<Language>/<Artist>/<Album>/` |
 | `Podcasts/` | Copied to the device as it is, never filled by sorting |
 | `Audiobooks/` | Copied to the device as it is, never filled by sorting |
-| `Playlists/` | Copied to the device as it is, never filled by sorting |
+| `Playlists/` | Copied to the device as it is, never filled by sorting (TacetOS builds the iPod playlists instead: `playlists.md` section 7) |
 | `Artists.tsv` | The artist table, created empty when missing |
 
 **Genres** (10, in this order): `Rap`, `R&B`, `Afro`, `Latin`, `Pop`, `Electro`, `Rock`, `Reggae`, `OST`, `Other`.

@@ -223,7 +223,7 @@ One SQLite file, `library/cache.sqlite` in the data folder, through Qt SQL and i
 
 It is opened in WAL mode (`PRAGMA journal_mode=WAL`, `synchronous=NORMAL`), so that the screens can read while the scan writes. Each thread opens its own connection: the worker of section 7 one that writes, the screens one that only reads (`QSQLITE_OPEN_READONLY`).
 
-### 6.2 Schema, version 1
+### 6.2 Schema, version 2
 
 ```sql
 CREATE TABLE meta (
@@ -253,7 +253,8 @@ CREATE TABLE tracks (
   bitrate_kbps  INTEGER NOT NULL,
   sample_rate   INTEGER NOT NULL,
   channels      INTEGER NOT NULL,
-  art           TEXT NOT NULL      -- none, jpeg, png
+  art           TEXT NOT NULL,     -- none, jpeg, png
+  added         INTEGER NOT NULL   -- milliseconds since 1970 UTC, playlists.md section 6.5
 );
 CREATE INDEX tracks_area ON tracks(area);
 
@@ -274,8 +275,8 @@ The scan compares the files listed (section 3) with the rows:
 
 | Case | Action | Counted as |
 |---|---|---|
-| A file with no row | read, row added | `added` |
-| A row whose file has another size or another modification time | read again, row replaced | `updated` |
+| A file with no row | read, row added, with its `added` time (`playlists.md` section 6.5) | `added` |
+| A row whose file has another size or another modification time | read again, row replaced, its `added` kept | `updated` |
 | A row whose file has the same size and modification time (to the millisecond) | nothing | `unchanged` |
 | A row whose file is no longer listed, and whose folder was read | row deleted | `removed` |
 | A row under a folder that could not be read | nothing | not counted |
@@ -479,7 +480,7 @@ The tests that use time (debounce, `RESCAN_AFTER_S`, progress interval) take a c
 
 | Name | Value | Section |
 |---|---|---|
-| `LIBRARY_SCHEMA` | 1 | 6.2 |
+| `LIBRARY_SCHEMA` | 2 (2 adds `added`, P7.5) | 6.2 |
 | `READER_VERSION` | 1 | 6.3 |
 | Location file | `library/location.json`, in the data folder | 2 |
 | Cache file | `library/cache.sqlite`, in the data folder | 6.1 |

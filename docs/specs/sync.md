@@ -61,7 +61,7 @@ The same walk in the four area folders of the volume, with no name left out: hid
 ### 3.3 Places kept for later steps
 
 - **Conversion (P7.7).** The plan is made from a list of **sources**: for each file, the relative path it gets on the iPod, its size, its time, and the path of the file to read. Before P7.7 the list is the library side as it is. P7.7 changes only how the list is built (a file the firmware cannot read, or a lossless file with "save space" on, comes from the cache of converted copies, with an `.mp3` name), never the comparison: a converted copy keeps the time of its original, so the rule of section 4.2 works on it.
-- **Playlists (P7.5).** The playlists of the app are files of `Playlists/` in the library, sent like any file. Nothing else is needed from the sync.
+- **Playlists (P7.5).** The files of `Playlists/` in the library are not sent as they are: the app builds one iPod playlist per playlist of the library from the paths of this list of sources, stages it in the data folder and adds it to the list as a source (`playlists.md` section 7). The library side keeps only the folder `Playlists`.
 - **Database (P7.8).** After the copies of a run that ended `done` or `done-with-errors`, a step `database` runs (its spec says what it writes). Until P7.8 the step does nothing. Its space is part of `SYNC_SPACE_MARGIN` (section 5) until its spec gives its own number.
 
 ## 4. The differences
@@ -222,7 +222,7 @@ Closing the window during a run, or quitting the app, asks first: "Stop the sync
 | `done-with-errors` | The run went to the end, with failed files |
 | `stopped` | Section 6.4 |
 | `device-gone`, `full`, `too-many-errors` | Section 6.5 |
-| `refused` | The run did not start: `plan-changed` (section 7.3), `no-space` (section 5), `library-unavailable`, `ipod-not-ready` (the card is no longer `ready` with Sync offered, section 2.1) |
+| `refused` | The run did not start: `plan-changed` (section 7.3), `no-space` (section 5), `library-unavailable`, `ipod-not-ready` (the card is no longer `ready` with Sync offered, section 2.1), `playlists-failed` (the iPod playlists could not be staged, `playlists.md` section 7.4) |
 
 The worker sends `syncFinished(SyncResult)` with the outcome, the reason of a refusal, the counts (`copied`, `replaced`, `renamed`, `foldersCreated`, `removed` (files only, a removed folder is not counted), `leftoversRemoved`, `failed`, `skipped`), the plan it made (for `plan-changed`, the new plan the preview shows again), the bytes written, the failed files with their step and error (for the window), and the time of the run. Then the iPod is read again by detection, so the space of the card is up to date.
 
@@ -232,7 +232,7 @@ The worker sends `syncFinished(SyncResult)` with the outcome, the reason of a re
 
 The mirror removes from `Music/`, `Podcasts/` and `Audiobooks/` of the iPod every entry the library does not have (section 4.6). It never removes:
 
-- anything in `Playlists/`: playlists made on the iPod are kept, and a playlist removed from the library stays on the iPod (as the reference);
+- anything in `Playlists/`, but one kind: playlists made on the iPod are kept. The exception (D76): a playlist written by the app, known by its mark, directly in `Playlists/`, that this run no longer sends, is removed (`playlists.md` section 7.4);
 - the files the firmware writes beside the music: its bookmarks (`.bmark`, written next to the folder that was playing, which matters most in `Audiobooks/`) and the playlists saved on the iPod (`.m3u`, `.m3u8`), in any letter case. These are `MIRROR_KEEP`. A folder that holds one of them is kept, with only that file and the folders above it;
 - anything outside the four areas (section 2.3).
 
@@ -242,7 +242,7 @@ A check box in the window, "Remove from the iPod what is no longer in the librar
 
 ### 7.3 Preview and confirmation
 
-The plan is always shown before a run (section 9.2), with the removals listed: each file by its relative path, a folder as its path followed by "(folder, %n files)". When the plan has removals and Sync is pressed, a message box asks: "Remove %n files from the iPod? They are not in your library. Playlists are never removed." with "Remove and sync" (main) and "Cancel". With no removal, there is no question.
+The plan is always shown before a run (section 9.2), with the removals listed: each file by its relative path, a folder as its path followed by "(folder, %n files)". When the plan has removals and Sync is pressed, a message box asks: "Remove %n files from the iPod? They are not in your library. Playlists made on the iPod are never removed." with "Remove and sync" (main) and "Cancel". With no removal, there is no question.
 
 **Nothing is removed that was not shown.** When Sync is pressed (after the question), the worker makes the plan again before any write. If the removals of the new plan are not exactly those shown, the run is refused with `plan-changed`, nothing is written, and the preview shows the new plan with the line "The library or the iPod changed. Check the list again." Other differences (a file to send more or less) do not refuse the run: the new plan is run.
 
@@ -343,13 +343,13 @@ The app tells the library controller when a run starts and ends (`setSyncRunning
 
 ## 12. Texts
 
-Every text goes through `tr()`. A count in a text has its own text for 1 ("1 file", "Remove 1 file from the iPod? It is not in your library. Playlists are never removed.", "1 file waits in To sort. It is not sent."), as in the library screens: `%n` would give "1 files" with no translation loaded.
+Every text goes through `tr()`. A count in a text has its own text for 1 ("1 file", "Remove 1 file from the iPod? It is not in your library. Playlists made on the iPod are never removed.", "1 file waits in To sort. It is not sent."), as in the library screens: `%n` would give "1 files" with no translation loaded.
 
 | Where | Texts |
 |---|---|
 | Card | Sync, Show the sync, Another iPod is syncing. |
 | Window | Sync: %1, Comparing your library with the iPod..., To copy, To replace, To remove, Not sent, Up to date, Show, After the sync: %1 free of %2, Not enough space on the iPod: %1 more is needed., Remove from the iPod what is no longer in the library, Eject the iPod when the sync is done, %n files wait in To sort. They are not sent., Show To sort, The iPod is up to date., The library or the iPod changed. Check the list again., The iPod was unplugged., Choose your music folder first., Your music folder cannot be found., Go to the library |
-| Question | Remove %n files from the iPod? They are not in your library. Playlists are never removed., Remove and sync, Cancel, Stop the sync? The files already copied stay on the iPod., Stop, Go on |
+| Question | Remove %n files from the iPod? They are not in your library. Playlists made on the iPod are never removed., Remove and sync, Cancel, Stop the sync? The files already copied stay on the iPod., Stop, Go on |
 | Run | Cleaning the iPod, Copying, Writing the music database, Ejecting, %1 of %2 files, %3 of %4, About %n minutes left, Less than a minute left, Stop |
 | End | the first lines of section 9.3, You can unplug the iPod now., The iPod could not be ejected., Eject the iPod from the system before you unplug it., Sync again, Eject, Close |
 | Not sent | Too big for the iPod (4 GB or more), Name not allowed on the iPod, Same name as another file with other capital letters, A file and a folder have the same name, Link, not copied, Folder that cannot be read |
@@ -364,7 +364,7 @@ A new domain, `sync` (`device-state.md` section 3.1), with the port of the iPod.
 |---|---|
 | info | `plan: <copies> to copy, <replaces> to replace, <removals> to remove, <renames> renamed, <folders> folders, <skipped> skipped, <same> same, <bytes> bytes, mirror <on or off>` |
 | warning | `skipped: <n> too-big, <n> bad-name, <n> name-clash, <n> type-clash, <n> link, <n> unreadable` (only the reasons that are not 0) |
-| warning | `plan refused: <reason>` (`no-space <missing> bytes`, `plan-changed`, `library-unavailable`, `ipod-not-ready`) |
+| warning | `plan refused: <reason>` (`no-space <missing> bytes`, `plan-changed`, `library-unavailable`, `ipod-not-ready`, `playlists-failed`) |
 | info | `sync start` |
 | error | `file failed: <step>, <error text>`, for the first `SYNC_LOG_FAILURES` failures, then one line `<n> more failures` at the end |
 | info | `sync done: <copied> copied, <replaced> replaced, <renamed> renamed, <removed> removed, <failed> failed, <bytes> bytes, <ms> ms` |
