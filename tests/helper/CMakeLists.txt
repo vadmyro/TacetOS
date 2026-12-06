@@ -49,8 +49,13 @@ if(UNIX)
         TACETOS_HELPER_PROGRAM="$<TARGET_FILE:tacet-helper>"
         TACETOS_HELPER_KILLTEST_PROGRAM="$<TARGET_FILE:tacet-helper-killtest>")
     add_dependencies(tst_helper_killpoints tacet-helper tacet-helper-killtest)
-    add_test(NAME tst_helper_killpoints COMMAND tst_helper_killpoints)
-    set_tests_properties(tst_helper_killpoints PROPERTIES TIMEOUT 900 COST 100)
+    # One ctest entry per case (each has its own temporary folders), so that
+    # "ctest --parallel" spreads the slow ones instead of running them in one block.
+    foreach(case IN ITEMS onlyTheTestProgramHasKillPoints aKilledHelperLeavesNothingRunning
+                          install update uninstall restoreBackup formatMusic convertToFat32)
+        add_test(NAME tst_helper_killpoints_${case} COMMAND tst_helper_killpoints ${case})
+        set_tests_properties(tst_helper_killpoints_${case} PROPERTIES TIMEOUT 900 COST 100)
+    endforeach()
 endif()
 
 # A full data folder (backup, install record, no room in the partition): the test
