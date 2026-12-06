@@ -27,7 +27,14 @@ struct ZipEntry
     qint64 size = 0;
     // Where the data of the entry starts in the archive.
     qint64 dataOffset = 0;
+    // The time of the entry as the archive keeps it (MS-DOS form, local time).
+    quint16 dosTime = 0;
+    quint16 dosDate = 0;
 };
+
+// The time of an entry in milliseconds since 1970 UTC, read as a local time of this
+// computer. 0 when the archive gives none (a date of 0) or one that does not exist.
+qint64 zipEntryTime(const ZipEntry &entry);
 
 // What an archive may hold at most. The caller gives them: a firmware and an
 // album do not have the same.

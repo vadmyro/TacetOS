@@ -5,6 +5,7 @@
 
 #include "crc32.h"
 
+#include <QDateTime>
 #include <QSet>
 #include <QStringDecoder>
 
@@ -223,6 +224,8 @@ bool ZipReader::readDirectory(const QByteArray &directory, qint64 count, const Z
         const int madeBy = le16(directory, at + 4);
         const int flags = le16(directory, at + 8);
         const int method = le16(directory, at + 10);
+        const quint16 dosTime = le16(directory, at + 12);
+        const quint16 dosDate = le16(directory, at + 14);
         const quint32 crc = le32(directory, at + 16);
         quint64 packed = le32(directory, at + 20);
         quint64 size = le32(directory, at + 24);
@@ -292,6 +295,8 @@ bool ZipReader::readDirectory(const QByteArray &directory, qint64 count, const Z
         entry.packedSize = qint64(packed);
         entry.size = qint64(size);
         entry.dataOffset = qint64(offset);
+        entry.dosTime = dosTime;
+        entry.dosDate = dosDate;
         if (!checkLocal(entry, rawName, flags, directoryOffset))
             return false;
         m_entries << entry;
@@ -389,6 +394,19 @@ QByteArray ZipReader::read(const ZipEntry &entry)
         return true;
     });
     return ok ? bytes : QByteArray();
+}
+
+qint64 zipEntryTime(const ZipEntry &entry)
+{
+    if (entry.dosDate == 0)
+        return 0;
+    const QDate date(1980 + (entry.dosDate >> 9), (entry.dosDate >> 5) & 0x0F,
+                     entry.dosDate & 0x1F);
+    const QTime time(entry.dosTime >> 11, (entry.dosTime >> 5) & 0x3F, (entry.dosTime & 0x1F) * 2);
+    if (!date.isValid() || !time.isValid())
+        return 0;
+    const QDateTime local(date, time);
+    return local.isValid() ? local.toMSecsSinceEpoch() : 0;
 }
 
 } // namespace tacetos::archive
