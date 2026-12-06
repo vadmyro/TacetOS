@@ -26,6 +26,56 @@ bool readUsbList(const TomlTable &usb, const QString &key, const QString &modelI
     return true;
 }
 
+// Reads a list of strings, each of which must match `re`, in upper case.
+bool readUpperList(const QVariant &value, const QRegularExpression &re, const QString &what,
+                   QStringList *out, QString *error)
+{
+    for (const QVariant &v : value.toList()) {
+        const QString item = v.toString().trimmed().toUpper();
+        if (!re.match(item).hasMatch()) {
+            *error = QStringLiteral("%1: bad value '%2'").arg(what, v.toString());
+            return false;
+        }
+        out->append(item);
+    }
+    return true;
+}
+
+bool readColours(const TomlTable &colours, const QString &modelId, QList<ModelColour> *out,
+                 QString *error)
+{
+    static const QRegularExpression hexRe(QStringLiteral("^#[0-9a-f]{6}$"));
+    static const QRegularExpression numberRe(QStringLiteral("^[0-9A-Z]{4}$"));
+    static const QRegularExpression suffixRe(QStringLiteral("^[0-9A-Z]{3}$"));
+    for (auto it = colours.children.cbegin(); it != colours.children.cend(); ++it) {
+        const TomlTable &t = it.value();
+        ModelColour c;
+        c.key = it.key();
+        const QString where = QStringLiteral("%1 colour %2").arg(modelId, c.key);
+        c.name = t.values.value(QStringLiteral("name")).toString();
+        c.face = t.values.value(QStringLiteral("face")).toString();
+        c.wheel = t.values.value(QStringLiteral("wheel")).toString();
+        if (c.name.isEmpty() || !hexRe.match(c.face).hasMatch() ||
+            !hexRe.match(c.wheel).hasMatch()) {
+            *error = QStringLiteral("%1: bad name, face or wheel").arg(where);
+            return false;
+        }
+        if (!readUpperList(t.values.value(QStringLiteral("apple_models")), numberRe,
+                           where + QStringLiteral(" apple_models"), &c.appleModels, error) ||
+            !readUpperList(t.values.value(QStringLiteral("apple_models_unconfirmed")), numberRe,
+                           where + QStringLiteral(" apple_models_unconfirmed"),
+                           &c.appleModelsUnconfirmed, error) ||
+            !readUpperList(t.values.value(QStringLiteral("serial_suffixes")), suffixRe,
+                           where + QStringLiteral(" serial_suffixes"), &c.serialSuffixes, error) ||
+            !readUpperList(t.values.value(QStringLiteral("serial_suffixes_unconfirmed")), suffixRe,
+                           where + QStringLiteral(" serial_suffixes_unconfirmed"),
+                           &c.serialSuffixesUnconfirmed, error))
+            return false;
+        out->append(c);
+    }
+    return true;
+}
+
 } // namespace
 
 ModelList modelsFromDocument(const TomlDocument &doc)
@@ -88,6 +138,9 @@ ModelList modelsFromDocument(const TomlDocument &doc)
                 v.appleModels.append(number.toString().trimmed().toUpper());
             m.variants.append(v);
         }
+        if (!readColours(table.children.value(QStringLiteral("colour")), m.id, &m.colours,
+                         &list.error))
+            return list;
         list.models.append(m);
     }
     return list;
@@ -108,6 +161,29 @@ QStringList firmwareFolders(const QList<Model> &models)
 ModelList loadModels(const QString &path)
 {
     return modelsFromDocument(parseTomlFile(path));
+}
+
+ColourMatch colourFromSerial(const QList<Model> &models, const QString &serial,
+                             const QString &modelId)
+{
+    const QString clean = serial.trimmed().toUpper();
+    ColourMatch best;
+    if (clean.size() < 3)
+        return best;
+    const QString suffix = clean.right(3);
+
+    for (const Model &m : models) {
+        if (!modelId.isEmpty() && m.id != modelId)
+            continue;
+        for (const ModelColour &c : m.colours) {
+            const bool confirmed = c.serialSuffixes.contains(suffix);
+            if (!confirmed && !c.serialSuffixesUnconfirmed.contains(suffix))
+                continue;
+            if (!best.isValid() || (confirmed && !best.confirmed))
+                best = ColourMatch{m.id, c.key, confirmed};
+        }
+    }
+    return best;
 }
 
 UsbMatch matchUsbId(const QList<Model> &models, const QString &usbId)

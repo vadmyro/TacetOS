@@ -27,6 +27,8 @@ qt_add_library(tacet_device STATIC
     operations.h
     screenstate.cpp
     screenstate.h
+    spaceusage.cpp
+    spaceusage.h
     toml.cpp
     toml.h
     volume.cpp

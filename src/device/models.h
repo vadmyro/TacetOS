@@ -30,6 +30,26 @@ struct Variant
     QStringList appleModels;
 };
 
+// One colour that Apple sold a model in (models/README.md,
+// `[model.colour.<key>]`).
+struct ModelColour
+{
+    QString key;
+    // The name shown, for example "Blue" or "Black".
+    QString name;
+    // How the front and the click wheel are drawn: "#rrggbb", lower case. A
+    // drawing choice of TacetOS from the finish name, never evidence.
+    QString face;
+    QString wheel;
+    // Apple model numbers, upper case, without the region letter. The
+    // "unconfirmed" lists were found in one source only.
+    QStringList appleModels;
+    QStringList appleModelsUnconfirmed;
+    // Last three characters of the serial number of Apple, upper case.
+    QStringList serialSuffixes;
+    QStringList serialSuffixesUnconfirmed;
+};
+
 // The screen of a model (`[model.screen]`).
 struct ModelScreen
 {
@@ -54,6 +74,8 @@ struct Model
     QStringList usbDfu;
     // Sorted by key.
     QList<Variant> variants;
+    // Sorted by key. Empty when models.toml gives no colour.
+    QList<ModelColour> colours;
     // None when models.toml gives no size.
     std::optional<ModelScreen> screen;
 };
@@ -67,6 +89,25 @@ struct ModelList
 
 ModelList modelsFromDocument(const TomlDocument &doc);
 ModelList loadModels(const QString &path);
+
+// The colour that the end of a serial number of Apple tells.
+struct ColourMatch
+{
+    QString modelId;
+    // Empty when the ending is in no colour.
+    QString colourKey;
+    // False when the ending is in one source only.
+    bool confirmed = false;
+
+    bool isValid() const { return !colourKey.isEmpty(); }
+};
+
+// Looks the last three characters of `serial` (case and spaces ignored) up in
+// the colours of the models. `modelId` limits the search to one model; empty
+// means all of them. A confirmed ending wins over an unconfirmed one, then the
+// order of models.toml decides.
+ColourMatch colourFromSerial(const QList<Model> &models, const QString &serial,
+                             const QString &modelId = QString());
 
 // Every folder a firmware of these models can be in, each once: the models' own
 // folders in the order of models.toml, then the default one, which older
