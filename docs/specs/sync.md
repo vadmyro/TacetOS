@@ -4,7 +4,7 @@ How the app copies the library to an iPod: which iPod can be synced, what is sen
 
 The words of `library.md` (library, root, areas, worker, cache) and of `device-state.md` (displayed state, operation, hold, journal) are used as they are. The look of the window is that of `home-screen.md` ("home" below) and `install-screens.md` section 1 ("screens" below).
 
-**What is not here.** The sort of the inbox (`library-rules.md`): a sync never sorts, the files of `To Add/` are not sent (D74 point 3: nothing moves without a click). The conversion of the formats the firmware cannot read (P7.7, a section added to this spec), the playlists (P7.5, `playlists.md`) and the music database (P7.8, `music-database.md`) plug into the places that section 3.3 keeps for them.
+**What is not here.** The sort of the inbox (`library-rules.md`): a sync never sorts, the files of `To Add/` are not sent (D74 point 3: nothing moves without a click). The conversion of the formats the firmware cannot read (P7.7) is section 17; the playlists (P7.5, `playlists.md`) and the music database (P7.8, `music-database.md`) plug into the places that section 3.3 keeps for them.
 
 ## 1. Words
 
@@ -60,7 +60,7 @@ The same walk in the four area folders of the volume, with no name left out: hid
 
 ### 3.3 Places kept for later steps
 
-- **Conversion (P7.7).** The plan is made from a list of **sources**: for each file, the relative path it gets on the iPod, its size, its time, and the path of the file to read. Before P7.7 the list is the library side as it is. P7.7 changes only how the list is built (a file the firmware cannot read, or a lossless file with "save space" on, comes from the cache of converted copies, with an `.mp3` name), never the comparison: a converted copy keeps the time of its original, so the rule of section 4.2 works on it.
+- **Conversion (P7.7).** The plan is made from a list of **sources**: for each file, the relative path it gets on the iPod, its size, its time, and the path of the file to read. Before P7.7 the list is the library side as it is. P7.7 changes only how the list is built (a file the firmware cannot read, or a lossless file with "save space" on, comes from the cache of converted copies, with an `.mp3` name). A converted copy keeps the time of its original, so the rule of section 4.2 works on it; when the size of the copy is not known yet, the times alone decide (section 17.4).
 - **Playlists (P7.5).** The files of `Playlists/` in the library are not sent as they are: the app builds one iPod playlist per playlist of the library from the paths of this list of sources, stages it in the data folder and adds it to the list as a source (`playlists.md` section 7). The library side keeps only the folder `Playlists`.
 - **Database (P7.8).** After the copies of a run that ended `done` or `done-with-errors`, a step `database` runs (its spec says what it writes). Until P7.8 the step does nothing. Its space is part of `SYNC_SPACE_MARGIN` (section 5) until its spec gives its own number.
 
@@ -119,6 +119,8 @@ Each of these is **skipped**: not sent, not removed, listed in the preview with 
 | `type-clash` | One side has a file and the other a folder of the same name. With the mirror on, the iPod entry is removed and the library entry is sent (it is not skipped); with it off, it is skipped |
 | `link` | A symbolic link of the library (section 3.1) |
 | `unreadable` | A library folder that could not be read (section 3.1) |
+| `convert-clash` | Two library files that get the same iPod name once converted (section 17.3) |
+| `no-converter` | A file the firmware cannot read, with no ffmpeg able to convert it (section 17.7) |
 
 ### 4.6 Removals
 
@@ -160,14 +162,15 @@ When it does not fit, the plan is refused with `no-space` and the missing amount
 ### 6.1 Order
 
 1. **Check** (section 7.3): the plan is made again and compared with the one shown; the space is checked again.
-2. **Hold**: the iPod is held (`device-state.md` section 2.6) until step 8 ends. The eject of step 9 is an operation, which holds the iPod again by itself.
-3. **Leftovers** removed.
-4. **Removals** (mirror): files first, then folders, deepest first. Removing first frees the space the copies need.
-5. **Renames** (section 4.4).
-6. **Folders** created, parents first.
-7. **Copies and replaces**, in the order of the paths, mixed.
-8. **Database** (section 3.3).
-9. **Eject**, when asked and when the run ended `done` (section 8).
+2. **Hold**: the iPod is held (`device-state.md` section 2.6) until step 9 ends. The eject of step 10 is an operation, which holds the iPod again by itself.
+3. **Convert** the files that need it, then check the space again (section 17.8). Nothing is written on the iPod before this step ends.
+4. **Leftovers** removed.
+5. **Removals** (mirror): files first, then folders, deepest first. Removing first frees the space the copies need.
+6. **Renames** (section 4.4).
+7. **Folders** created, parents first.
+8. **Copies and replaces**, in the order of the paths, mixed.
+9. **Database** (section 3.3).
+10. **Eject**, when asked and when the run ended `done` (section 8).
 
 A run is done by a `SyncWorker` that lives in its own thread, never the thread of the screens, the library worker or the operation runner. **One run at a time in the app**: while one iPod syncs, the Sync of the other cards is off, with the tooltip "Another iPod is syncing."
 
@@ -187,7 +190,7 @@ The worker sends `syncProgress` at most once every `PROGRESS_INTERVAL_MS` (`libr
 
 | Field | Content |
 |---|---|
-| `phase` | `planning`, `cleaning` (leftovers, removals, renames, folders), `copying`, `database`, `eject` |
+| `phase` | `planning`, `converting` (section 17.8), `cleaning` (leftovers, removals, renames, folders), `copying`, `database`, `eject` |
 | `filesDone`, `filesTotal` | Files sent so far and to send (copies and replaces), or entries removed in `cleaning` |
 | `bytesDone`, `bytesTotal` | Bytes written to the iPod, and `bytesToSend` |
 | `current` | The relative path of the file being sent (for the window only, never for the journal) |
@@ -202,7 +205,7 @@ Closing the window during a run, or quitting the app, asks first: "Stop the sync
 
 ### 6.5 Errors
 
-**One file.** A failure of one file does not end the run: the file is counted as failed, with its step (`read`, `write`, `time`, `remove`, `rename`, `size`) and the error of the system, and the run goes on with the next entry. A failed removal or rename counts the same way.
+**One file.** A failure of one file does not end the run: the file is counted as failed, with its step (`convert` (section 17.5), `read`, `write`, `time`, `remove`, `rename`, `size`) and the error of the system, and the run goes on with the next entry. A failed removal or rename counts the same way.
 
 **The whole run.** After any failure the worker looks at why, and ends the run in these cases:
 
@@ -224,7 +227,7 @@ Closing the window during a run, or quitting the app, asks first: "Stop the sync
 | `device-gone`, `full`, `too-many-errors` | Section 6.5 |
 | `refused` | The run did not start: `plan-changed` (section 7.3), `no-space` (section 5), `library-unavailable`, `ipod-not-ready` (the card is no longer `ready` with Sync offered, section 2.1), `playlists-failed` (the iPod playlists could not be staged, `playlists.md` section 7.4) |
 
-The worker sends `syncFinished(SyncResult)` with the outcome, the reason of a refusal, the counts (`copied`, `replaced`, `renamed`, `foldersCreated`, `removed` (files only, a removed folder is not counted), `leftoversRemoved`, `failed`, `skipped`), the plan it made (for `plan-changed`, the new plan the preview shows again), the bytes written, the failed files with their step and error (for the window), and the time of the run. Then the iPod is read again by detection, so the space of the card is up to date.
+The worker sends `syncFinished(SyncResult)` with the outcome, the reason of a refusal, the counts (`converted`, `copied`, `replaced`, `renamed`, `foldersCreated`, `removed` (files only, a removed folder is not counted), `leftoversRemoved`, `failed`, `skipped`), the plan it made (for `plan-changed`, the new plan the preview shows again), the bytes written, the failed files with their step and error (for the window), and the time of the run. Then the iPod is read again by detection, so the space of the card is up to date.
 
 ## 7. Mirror and its preview
 
@@ -321,7 +324,7 @@ The renames are not in the counts of the end page (they move no data). A run ref
 
 ### 9.4 What is kept
 
-The two check boxes are kept per iPod in the settings of the app (`QSettings`), group `sync/<serial>` (the USB serial made safe for a file name, as the progress file of the wizard, `install-wizard.md` section 3.1), keys `mirror` and `eject`, both true when missing. An iPod with no serial gets the defaults each time, and nothing is written.
+The two check boxes are kept per iPod in the settings of the app (`QSettings`), group `sync/<serial>` (the USB serial made safe for a file name, as the progress file of the wizard, `install-wizard.md` section 3.1), keys `mirror` and `eject`, both true when missing, and `saveSpace` (section 17.8), false when missing. An iPod with no serial gets the defaults each time, and nothing is written.
 
 ## 10. The card
 
@@ -352,8 +355,9 @@ Every text goes through `tr()`. A count in a text has its own text for 1 ("1 fil
 | Question | Remove %n files from the iPod? They are not in your library. Playlists made on the iPod are never removed., Remove and sync, Cancel, Stop the sync? The files already copied stay on the iPod., Stop, Go on |
 | Run | Cleaning the iPod, Copying, Writing the music database, Ejecting, %1 of %2 files, %3 of %4, About %n minutes left, Less than a minute left, Stop |
 | End | the first lines of section 9.3, You can unplug the iPod now., The iPod could not be ejected., Eject the iPod from the system before you unplug it., Sync again, Eject, Close |
-| Not sent | Too big for the iPod (4 GB or more), Name not allowed on the iPod, Same name as another file with other capital letters, A file and a folder have the same name, Link, not copied, Folder that cannot be read |
-| Failed step | Could not read the file, Could not write to the iPod, Could not set the date, Could not remove the old file, Could not rename the file, Size check failed |
+| Not sent | Too big for the iPod (4 GB or more), Name not allowed on the iPod, Same name as another file with other capital letters, A file and a folder have the same name, Link, not copied, Folder that cannot be read, Same name as another file once converted, Needs ffmpeg to be converted |
+| Conversion (section 17) | To convert, about %1, Save space: send lossless files (FLAC, ALAC, WAV...) as MP3, Saving space needs ffmpeg with MP3 support., %n files need ffmpeg to be converted. They are not sent., Install ffmpeg with the package manager of your system., Copy, Check again, Converting for the iPod, %n converted, Timed out |
+| Failed step | Could not convert the file, Could not read the file, Could not write to the iPod, Could not set the date, Could not remove the old file, Could not rename the file, Size check failed |
 | Library | A sync to an iPod is running. Try again when it ends. |
 
 ## 13. Journal
@@ -363,17 +367,20 @@ A new domain, `sync` (`device-state.md` section 3.1), with the port of the iPod.
 | Level | Text |
 |---|---|
 | info | `plan: <copies> to copy, <replaces> to replace, <removals> to remove, <renames> renamed, <folders> folders, <skipped> skipped, <same> same, <bytes> bytes, mirror <on or off>` |
-| warning | `skipped: <n> too-big, <n> bad-name, <n> name-clash, <n> type-clash, <n> link, <n> unreadable` (only the reasons that are not 0) |
+| warning | `skipped: <n> too-big, <n> bad-name, <n> name-clash, <n> type-clash, <n> link, <n> unreadable, <n> convert-clash, <n> no-converter` (only the reasons that are not 0) |
+| info | `converter: ffmpeg <version>, mp3 <yes or no>`, or `converter: missing`, each time it is looked for (section 17.7) |
+| info | `convert: <n> to convert, <n> in cache, <bytes> bytes estimated` (with the plan, when a source is converted) |
 | warning | `plan refused: <reason>` (`no-space <missing> bytes`, `plan-changed`, `library-unavailable`, `ipod-not-ready`, `playlists-failed`) |
 | info | `sync start` |
-| error | `file failed: <step>, <error text>`, for the first `SYNC_LOG_FAILURES` failures, then one line `<n> more failures` at the end |
-| info | `sync done: <copied> copied, <replaced> replaced, <renamed> renamed, <removed> removed, <failed> failed, <bytes> bytes, <ms> ms` |
+| error | `file failed: <step>, <error text>` (for `convert`: `exit <code>` or `timeout`, never the output of ffmpeg, which holds the path), for the first `SYNC_LOG_FAILURES` failures, then one line `<n> more failures` at the end |
+| info | `cache: <n> files, <bytes> bytes, <n> removed` (the cleaning of section 17.6) |
+| info | `sync done: <converted> converted, <copied> copied, <replaced> replaced, <renamed> renamed, <removed> removed, <failed> failed, <bytes> bytes, <ms> ms` |
 | warning | `sync <outcome>:` and the same counts, for every other outcome |
 | info | `eject after sync`, then the lines of the operation (`op` domain) |
 
 ## 14. The code
 
-The logic without a screen is a new module `src/sync/` (library `tacet_sync`: Qt Core only, linked with `tacet_library` for the area names and `tacet_device` for the constants of the volume), namespace `tacetos::sync`, tests in `tests/sync/`. The screens are in `app/sync/` (in `tacetos_ui`), tests in `tests/app/`.
+The logic without a screen is a new module `src/sync/` (library `tacet_sync`: no user interface, Qt Core, plus Qt Gui for the images of the covers of section 17.5, linked with `tacet_library` for the area names and `tacet_device` for the constants of the volume), namespace `tacetos::sync`, tests in `tests/sync/`. The screens are in `app/sync/` (in `tacetos_ui`), tests in `tests/app/`.
 
 | File | What |
 |---|---|
@@ -384,7 +391,7 @@ The logic without a screen is a new module `src/sync/` (library `tacet_sync`: Qt
 | `app/sync/syncwindow.h` | the window of section 9, the check boxes kept, the question, the eject after the run |
 | `app/sync/syncmanager.h` | one window per serial, one run at a time, the hold, `setSyncRunning` of the library, the card's "Show the sync" |
 
-The card (`app/home/ipodcard.h`) gets Sync and "Show the sync" (section 10); `MainWindow` owns the `SyncManager`. The journal gets the `sync` domain in `src/journal/`. The library worker gets the `sync-running` refusal (section 11).
+The card (`app/home/ipodcard.h`) gets Sync and "Show the sync" (section 10); `MainWindow` owns the `SyncManager`. The journal gets the `sync` domain in `src/journal/`. The library worker gets the `sync-running` refusal (section 11). The files of the conversion are in section 17.9.
 
 ## 15. What the tests need
 
@@ -414,7 +421,7 @@ All without a real iPod: the **fake iPod is a temporary folder** (a mounted volu
 | `MIRROR_KEEP` | `.bmark`, `.m3u`, `.m3u8` | 7.1 |
 | Part file | `.<name>.tacetos-part`, in the target folder | 6.2 |
 | Case rename | `<name>.tacetos-case`, next to the entry | 4.4 |
-| Check boxes | `QSettings` group `sync/<serial>`, keys `mirror`, `eject` | 9.4 |
+| Check boxes | `QSettings` group `sync/<serial>`, keys `mirror`, `eject` (and `saveSpace`, section 17.10) | 9.4 |
 
 **Open points:**
 
@@ -422,3 +429,159 @@ All without a real iPod: the **fake iPod is a temporary folder** (a mounted volu
 - **Changes made on the iPod.** A file edited on the iPod is replaced (Q20), and with the mirror a file moved there is removed. D72 (P7.12) offers to make the same change in the library; until then the window does not warn.
 - **Flushing.** The data is written out by the eject or the system. A sync stopped then unplugged without an eject can leave a last file short on the iPod; the next sync sees its size and sends it again.
 - **Speed.** A sync of a whole library to a Classic is long (USB 2). The rate is to be measured on the real iPod in P7.6f; a larger `COPY_CHUNK` may help.
+
+## 17. Conversion
+
+D70: the original on the computer is never changed. Only the copy sent to the iPod is converted, by the `ffmpeg` of the system, to **MP3 VBR quality 2** (LAME, about 190 kb/s, the lightest format to decode, so the kindest to the battery). Converted copies are kept in a cache of the app (section 17.6). This section fills the place kept in section 3.3; what it changes in the sections above is said in each of them.
+
+### 17.1 What the firmware reads
+
+Facts read in the sources of the firmware base (v4.0): the table of audio formats and the list of decoders built. The 10 models build the same decoders for every format of the library (the few decoders left out of some models are for game music, which the library does not hold), so the rule below is the same for every model.
+
+| Extension of the library (`library.md` section 3) | Read by the firmware |
+|---|---|
+| `mp3`, `flac`, `aac` (raw AAC), `opus`, `wav`, `aif`, `aiff`, `ape`, `wv`, `mpc` | yes |
+| `m4a`, `m4b` | AAC (LC and HE) and ALAC: yes. Any other audio in the file: no |
+| `ogg`, `oga` | Vorbis, Opus and Speex: yes. FLAC in Ogg, or any other stream: no |
+| `wma` | WMA 1, WMA 2 and WMA Pro: yes. WMA Lossless and WMA Voice: no (the first has no decoder, the second is not built) |
+
+HE-AAC: the Nano 2G and the Classic decode all of it; the other models play only its AAC core, with less treble. It plays, so it is not converted.
+
+### 17.2 Which files are converted
+
+A file of the library side (`Music/`, `Podcasts/`, `Audiobooks/`) is converted in two cases:
+
+- **Not read**: the firmware cannot read it (section 17.1). Always, whatever the settings.
+- **Save space**: the check box of section 17.8 is on and the file is **lossless**: `flac`, `wav`, `aif`, `aiff`, `ape`; `wv` unless TagLib says it is not lossless (the hybrid mode of WavPack); `m4a` and `m4b` holding ALAC. Lossy files are never converted to save space: a second lossy coding loses quality and saves little.
+
+**How the codec is known.** For `m4a`, `m4b`, `ogg`, `oga`, `wma`, and `wv` with save space on, the file is **probed** with TagLib: the class of `library.md` section 4.1, then `MP4::Properties::codec()` (`AAC`, `ALAC` or unknown), the Ogg class that opened it (Vorbis, or FLAC), `ASF::Properties::codec()` (`WMA1`, `WMA2`, `WMA9Pro`, `WMA9Lossless` or unknown), `WavPack::Properties::isLossless()`. The probe also gives the duration, for section 17.5. A file is converted only when the probe **knows** it is not read: an MP4 or ASF file that TagLib opens with an unknown codec, an Ogg FLAC. A file TagLib cannot open at all (an Ogg Opus named `.ogg`, a broken file) is sent as it is, as before P7.7: the firmware decides.
+
+A converted file whose size is not known (section 17.4) is probed too, for its duration. Probes are kept in the index of the cache (section 17.6) under the key of the file, so a file is probed again only when it changes.
+
+### 17.3 Names on the iPod
+
+A converted file keeps its relative path, with its extension replaced by `.mp3` in lower case: `Music/Jazz/EN/Artist/Album/01 Title.flac` gives `.../01 Title.mp3`. The rules of section 4.5 (`too-big`, `bad-name`) apply to that iPod path and to the size of the converted copy.
+
+Two library files of one folder can end with the same iPod name (`Song.flac` converted and `Song.mp3`, or `Song.flac` and `Song.wma`, compared without regard to letter case as section 4.1). The file sent as it is wins; between two converted files, the first in the order of the paths. The other is skipped with the new reason `convert-clash`.
+
+Turning save space on or off changes the iPod names of the lossless files: the plan copies the new names, and the mirror removes the old ones (`Song.flac` after `Song.mp3`, or the reverse). With the mirror off, both stay on the iPod.
+
+### 17.4 The list of sources
+
+The list of section 3.3 gets, for each converted file: the iPod relative path of section 17.3, the time of the **original**, the **key** of section 17.6, the reason (`not-read` or `save-space`), and a size:
+
+- **known**: the index of the cache holds the size of the converted copy for this key (the copy itself may have been removed from the cache since, section 17.6);
+- **unknown**: the file was never converted under this key. The size used for the space (section 5) is an **estimate**: the duration of the probe times `CONVERT_ESTIMATE_KBPS`, plus `CONVERT_ESTIMATE_EXTRA` for the tags and the cover; with no duration, the size of the original.
+
+**Comparison** (changes section 4.2 for converted sources only): when the size is known, the rule of section 4.2 as it is. When it is unknown, **the times alone decide**, with the same slack and the same whole hours: a converted copy keeps the time of its original, so an iPod file at that name with that time is a conversion of the same original. A cache that was deleted therefore does not convert the whole library again.
+
+The plan marks each copy and replace of a converted source with `convert`, and with `estimated` when its size is unknown. `bytesToSend` adds the estimates; the window says "about" before a size that holds one (section 17.8).
+
+### 17.5 The conversion of one file
+
+The converter works in the cache folder, never on the iPod and never in the library.
+
+1. Read the size and time of the original. The key is made from them (section 17.6).
+2. Run ffmpeg with `QProcess`, the arguments given as a list (never a shell), the paths absolute:
+
+   `ffmpeg -nostdin -hide_banner -loglevel error -y -i <original> -map 0:a:0 -map_metadata -1 -map_chapters -1 -vn -sn -dn -c:a libmp3lame -q:a 2 [-ar <rate>] [-ac 2] -id3v2_version 0 -write_xing 1 -f mp3 <cache>/.<key>.part`
+
+   - `-ar`: only when the sample rate of the original is above 48 000 Hz (MP3 stops there): 48 000 when the rate is a multiple of 48 000, 44 100 otherwise. A rate of 48 000 Hz or less is kept.
+   - `-ac 2`: only when the original has more than 2 channels.
+   - No tag and no picture come from ffmpeg (`-map_metadata -1`, `-vn`, `-id3v2_version 0`): its mapping of tags differs from one format to the other. The Xing header (`-write_xing 1`) gives the firmware the duration and the seek of a VBR file.
+3. Wait for the end, at most `CONVERT_TIMEOUT_S`; past it, the process is killed. A stop (section 6.4) kills it too (`QProcess::kill`: a process, not a thread).
+4. **Tags.** The app writes an ID3v2.3 tag to the part file with TagLib:
+   - every field of the property map of the original (`properties()` then `setProperties()`), so the fields TacetOS does not know (ReplayGain, MusicBrainz...) go across too, but `WORK`, `GROUPING`, `CONTENTGROUP` and `CONTENT GROUP`, taken out of the map;
+   - **Grouping** read as `library.md` section 4.3, written to `TIT1` (the frame the firmware reads), the values joined with `; `. The map is not used for it, since TagLib 1.13 and 2.x do not give `TIT1` the same name.
+5. **Cover.** The first picture of type front cover of the original, or else its first picture (FLAC picture blocks, Ogg `METADATA_BLOCK_PICTURE`, MP4 `covr`, ID3v2 `APIC`, ASF `WM/Picture`), written as one `APIC` of type front cover. The firmware shows only **baseline JPEG** (no PNG, no progressive JPEG): a baseline JPEG is written as it is; any other picture is decoded with `QImage` and written as a baseline JPEG of quality `CONVERT_ART_QUALITY`, same size. A picture that cannot be decoded is left out. A folder cover (`cover.jpg`) is a file of the library and is sent as it is, like before.
+6. **Check**: ffmpeg ended with code 0, and TagLib opens the part file as MPEG with a duration above 0.
+7. Set the time of the part file to the time of the original (`QFile::setFileTime`), so that the copy of section 6.2, which reads the time from the open source, writes the time of the original on the iPod. Then rename it to `<key>.mp3` and write the entry of the index.
+
+A failure at any step removes the part file. The file is counted as failed with the new step `convert`, and the window shows the last line of the error output of ffmpeg (or "Timed out"). The journal gets only the step and the exit code (that line holds the path). A failed conversion is not a failure of the iPod: it does not count in `SYNC_FAIL_STREAK`.
+
+### 17.6 The cache
+
+- **Where**: `sync/converted/` in the data folder. It can be deleted at any time (section 17.4 keeps the sync from converting everything again).
+- **Key**: the first 32 hex digits of the SHA-256 of the text `<CONVERT_PROFILE>\n<relative path of the original>\n<size>\n<time in ms>`, in UTF-8. A changed original (a tag write replaces the file, `library.md` section 5.3), a moved one (sort, rules jobs) or a new profile gives a new key, and so a new conversion.
+- **Files**: `<key>.mp3`, and `.<key>.part` while it is made.
+- **Index**: `sync/converted/index.json`, written whole to a temporary file then renamed. For each key: `size` (of the converted copy, when made), `used` (ms of the last run that sent it or found it the same), and the probe of section 17.2 (`codec`, `lossless`, `durationMs`). An index that cannot be read is started again empty (the files of the folder with no entry are removed by the cleaning).
+- **Cleaning**, at the end of every run that started (not `refused` before the conversion):
+  1. Entries and files whose key is not the key of a file of the library side that a sync **could** convert (the files of section 17.2 with save space on, whatever the check box of this iPod) are removed: the original is gone, changed, moved, or the profile changed. The keys of save space are kept for the other iPods, whose box may be on.
+  2. Files with no entry, and part files, are removed.
+  3. While the files of the folder take more than `CONVERT_CACHE_MAX`, the file with the oldest `used` is removed. Its entry stays: its size is still known (section 17.4).
+- The cache is not locked between two apps: one run at a time in the app (section 6.1), and a second app on the same data folder is not supported (the journal and the library are not either).
+
+### 17.7 ffmpeg
+
+**Found**: `QStandardPaths::findExecutable("ffmpeg")` (the `PATH`, `.exe` on Windows), then on macOS `/opt/homebrew/bin` and `/usr/local/bin`, which an app opened from the Finder does not have in its `PATH`. Then `ffmpeg -hide_banner -version` (the first line gives the version, for the journal) and `ffmpeg -hide_banner -encoders`, which must list `libmp3lame`. The answer is kept until the app quits, but it is looked for again when a sync window opens while it was missing, and by the Check again button. No version is required: the encoder is what counts.
+
+**Missing** (D34), or found without `libmp3lame` (a build of ffmpeg without MP3):
+
+- The files **not read** are skipped with the new reason `no-converter`. The rest of the sync goes on.
+- **Save space on**: the plan is not made with the box on. The preview says, in `danger`, "Saving space needs ffmpeg with MP3 support." and Sync is off until the box is unchecked or ffmpeg is found.
+- In both cases the preview shows the command to type, chosen as `install-wizard.md` section 4.4 (`ID`, then each word of `ID_LIKE`), with Copy and Check again:
+
+| System | Command |
+|---|---|
+| Linux, `fedora` | `sudo dnf install ffmpeg-free` |
+| Linux, `debian`, `ubuntu` | `sudo apt install ffmpeg` |
+| Linux, `arch` | `sudo pacman -S ffmpeg` |
+| Linux, anything else | no command: "Install ffmpeg with the package manager of your system." |
+| macOS | `brew install ffmpeg` |
+| Windows | `winget install --id Gyan.FFmpeg` |
+
+The command is copied as it is; the app never runs it. The packages of the beta (P12.2) may ship ffmpeg; until then it is the one of the system.
+
+### 17.8 The run and the window
+
+**Run.** Step 3 of section 6.1, **Convert**: the files to send marked `convert` whose copy is not in the cache, `CONVERT_JOBS` at a time, in the order of the paths. Nothing is written on the iPod during it. Then the sizes are all known: a replace whose converted size and time now match the iPod file is dropped and counted `same`, and the space of section 5 is checked again with the real sizes; when it no longer fits, the run ends `refused` with `no-space` (the converted copies stay in the cache, so the next preview has their real sizes). The worker checks `stillThere()` between two files: an iPod unplugged during the conversion ends the run `device-gone`, with nothing written.
+
+**Progress.** A new phase `converting`, before `cleaning`: `filesDone` and `filesTotal` count the conversions; `bytesDone` and `bytesTotal` stay at 0, and the bar of the window follows the files. The time left of section 6.3 is counted in the same way on the files, once `converting` has lasted `ETA_AFTER_S`. The phase `copying` then counts on the real sizes.
+
+**Window.** In the preview of section 9.2:
+
+- a line "To convert   120 files" under "To replace", when the plan converts files that are not in the cache (the files are also in "To copy" or "To replace");
+- "about" before a size that holds an estimate ("To copy   845 files, about 6.3 GB"), and in the line "After the sync";
+- a check box after the mirror box: "Save space: send lossless files (FLAC, ALAC, WAV...) as MP3", **off by default**, kept per iPod as section 9.4 (key `saveSpace`). Checking or unchecking it makes the plan again;
+- the lines of section 17.7 when ffmpeg is missing.
+
+The run page shows "Converting for the iPod" as the phase, and the end page counts "120 converted" when not 0. A failed conversion is in the list of failed files with the text "Could not convert the file" and the line of ffmpeg.
+
+**Playlists.** They use the iPod names (`playlists.md` section 7). A track skipped with `no-converter` or `convert-clash` is `not-sent` there. A track whose conversion fails during the run stays in its playlist: the playlists are built before the run, and the file arrives at the next sync.
+
+### 17.9 The code and the tests
+
+| File | What |
+|---|---|
+| `src/sync/convertrule.h` | pure: `convertReason(extension, probe, saveSpace)` (17.1, 17.2), `ipodName(path)` and the clashes (17.3), `ffmpegArguments(...)` (17.5 step 2), `estimateSize(...)` (17.4), `installCommand(osRelease)` (17.7) |
+| `src/sync/converter.h` | `findConverter()` (17.7), `probeFile` (17.2), `convertFile` (17.5) with stop, timeout and the tags and cover |
+| `src/sync/convertcache.h` | the key, the index, the cleaning (17.6) |
+
+`tacet_sync` gets TagLib through `tacet_library`. The sources of section 3.3 and the run of section 6 use them (P7.7c); the window gets the box and the lines (P7.7c).
+
+**Tests** (`tests/sync/`, FLAC, ALAC and Ogg FLAC files made by ffmpeg of 1 to 2 s; 77 when ffmpeg or its MP3 encoder is missing):
+
+- **Rules** (pure): every row of 17.1 and both cases of 17.2 on probes written by hand (WMA Lossless and WMA Voice included: ffmpeg cannot make them); `wv` hybrid; a file TagLib cannot open sent as it is; the iPod name, mixed case extension; each clash of 17.3; the arguments with and without `-ar` (44 100, 48 000, 88 200, 96 000, 192 000) and `-ac`; the estimate with and without a duration; the command of each system.
+- **Converter**: a FLAC with every field of `library.md` section 4.2, a Grouping of two values and a PNG cover gives an MP3 with the same fields, `TIT1`, and a baseline JPEG `APIC` (marker `SOF0`); a progressive JPEG cover re-encoded; a baseline one kept byte for byte; 96 kHz 6 channels gives 48 kHz stereo; the time of the original on the cache file; a stop in the middle kills ffmpeg and leaves no part file; a broken input fails with step `convert`; a converter not found (a path given by the test) gives `no-converter`.
+- **Cache**: same key for the same original, new key after a change of size, time, path or profile; a hit with the file and a hit without it (size known); the cleaning of each step, with a small `CONVERT_CACHE_MAX` given by the test; an index that cannot be read.
+- **Sync** (P7.7c, on a fake iPod): unknown size compared by times alone; the convert step before any write; a replace dropped once its real size is known; `no-space` after the conversion; the progress of `converting`; save space on and off moves the names (with the mirror); the preview lines, the box kept per serial, Sync off with save space on and no ffmpeg.
+
+### 17.10 Constants and open points
+
+| Name | Value | Section |
+|---|---|---|
+| `CONVERT_PROFILE` | `mp3-v2-1` (a new value converts everything again) | 17.6 |
+| `CONVERT_ESTIMATE_KBPS` | 200 | 17.4 |
+| `CONVERT_ESTIMATE_EXTRA` | 256 KiB | 17.4 |
+| `CONVERT_TIMEOUT_S` | 600 s | 17.5 |
+| `CONVERT_ART_QUALITY` | 90 | 17.5 |
+| `CONVERT_CACHE_MAX` | 2 GiB | 17.6 |
+| `CONVERT_JOBS` | half of `QThread::idealThreadCount()`, at least 1, at most 4 | 17.8 |
+| Cache | `sync/converted/` in the data folder, `index.json`, `<key>.mp3` | 17.6 |
+| Check box | key `saveSpace` of the group `sync/<serial>`, false when missing | 17.8 |
+
+**Open points:**
+
+- **Heavy files.** The firmware reads APE at its highest levels, FLAC above 48 kHz or 24 bits, and more than 2 channels, but a slow model may not play them in real time. To measure on the real iPods (P7.10); converting them could then be a third case of section 17.2.
+- **Covers of files sent as they are.** A PNG or progressive JPEG embedded in an original sent as it is shows no cover on the iPod. Converting only the cover would change the original's copy; to see with P7.8.
+- **Large covers.** Covers are kept at their size. If the firmware is slow to show a large one, a maximum size could be added.
