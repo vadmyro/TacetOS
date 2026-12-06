@@ -12,6 +12,8 @@ qt_add_library(tacet_sync STATIC
     convertrule.cpp
     sources.cpp
     convertrule.h
+    database.cpp
+    database.h
     listing.cpp
     listing.h
     plan.cpp
@@ -21,4 +23,4 @@ qt_add_library(tacet_sync STATIC
     syncconstants.h
 )
 target_include_directories(tacet_sync PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(tacet_sync PUBLIC Qt6::Core Qt6::Gui tacet_library tacet_journal tacet_playlists)
+target_link_libraries(tacet_sync PUBLIC Qt6::Core Qt6::Gui tacet_library tacet_musicdb tacet_journal tacet_playlists)

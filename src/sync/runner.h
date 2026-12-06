@@ -4,6 +4,7 @@
 #pragma once
 
 #include "converter.h"
+#include "database.h"
 #include "libraryconstants.h"
 #include "plan.h"
 #include "syncconstants.h"
@@ -86,6 +87,8 @@ struct SyncResult
     int leftoversRemoved = 0;
     int failed = 0;
     int skipped = 0;
+    // The music database step (music-database.md section 11.5).
+    DatabaseResult database;
     qint64 bytesWritten = 0;
     qint64 elapsedMs = 0;
     QList<FailedFile> failures;
@@ -137,6 +140,9 @@ struct SyncRequest
     QString convertFolder;
     Converter converter;
     bool saveSpace = false;
+    // The music database (music-database.md section 11): nothing is written when
+    // `database.firmwareFolder` is empty.
+    DatabaseSettings database;
     // The plan the user was shown. When it is set, the run is refused with `plan-changed` if
     // the removals of the new plan are not the same ones (section 7.3).
     std::optional<SyncPlan> shown;

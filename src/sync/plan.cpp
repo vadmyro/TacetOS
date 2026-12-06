@@ -173,13 +173,13 @@ bool SyncPlan::operator==(const SyncPlan &other) const
            replaces == other.replaces && renames == other.renames && folders == other.folders &&
            removals == other.removals && leftovers == other.leftovers && skipped == other.skipped &&
            same == other.same && bytesToSend == other.bytesToSend &&
-           ipodUnreadable == other.ipodUnreadable;
+           ipodUnreadable == other.ipodUnreadable && database == other.database;
 }
 
 bool SyncPlan::isEmpty() const
 {
     return copies.isEmpty() && replaces.isEmpty() && renames.isEmpty() && folders.isEmpty() &&
-           removals.isEmpty() && leftovers.isEmpty();
+           removals.isEmpty() && leftovers.isEmpty() && !database;
 }
 
 int SyncPlan::skippedCount(SkipReason reason) const

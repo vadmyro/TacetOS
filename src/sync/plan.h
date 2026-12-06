@@ -113,10 +113,13 @@ struct SyncPlan
     QList<PlaylistLeftOut> playlistsLeftOut;
     qint64 bytesToSend = 0;
     int ipodUnreadable = 0; // iPod folders that could not be read (nothing below is removed)
+    // The item `database` (music-database.md section 11.1): the plan has nothing else to do, but
+    // the database on the iPod is not the one the files give.
+    bool database = false;
 
     bool operator==(const SyncPlan &other) const;
     bool operator!=(const SyncPlan &other) const { return !(*this == other); }
-    // Nothing to write at all.
+    // Nothing to write at all, the database included.
     bool isEmpty() const;
     int skippedCount(SkipReason reason) const;
     int removedFiles() const;

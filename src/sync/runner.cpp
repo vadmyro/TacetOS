@@ -75,6 +75,7 @@ public:
         result.removed = m_removed;
         result.leftoversRemoved = m_leftoversRemoved;
         result.skipped = m_plan.skipped.size();
+        result.database = m_database;
         result.plan = m_plan;
         writeEndLines(result);
         return result;
@@ -114,6 +115,14 @@ private:
             {m_request.libraryRoot, m_request.cacheFile, m_request.playlistStaging});
         if (!m_plan.playlistsError.isEmpty())
             return refuse(QStringLiteral("playlists-failed"));
+        m_library = library;
+        // Music database, section 11.1: nothing else to do, but the database is not the one
+        // the files give.
+        if (m_plan.isEmpty() && !m_request.database.firmwareFolder.isEmpty()) {
+            const DatabaseBuild build = buildForIpod(m_library, ipod, m_request.mountPoint,
+                                                     m_request.libraryRoot, m_request.database);
+            m_plan.database = databaseNeedsUpdate(build);
+        }
         log(Level::Info, planLogText(m_plan, m_request.mirror));
         const QString skipped = skippedLogText(m_plan);
         if (!skipped.isEmpty())
@@ -174,11 +183,54 @@ private:
         m_progress.current.clear();
         sendProgress(true);
 
-        // Section 3.3: the database of P7.8 has no step yet.
         step(QStringLiteral("database"));
         m_progress.phase = SyncPhase::Database;
+        m_progress.filesDone = 0;
+        m_progress.filesTotal = 0;
+        m_progress.bytesDone = 0;
+        m_progress.bytesTotal = 0;
         sendProgress(true);
-        return ended(m_failed > 0 ? SyncOutcome::DoneWithErrors : SyncOutcome::Done);
+        const SyncOutcome written = writeMusicDatabase();
+        if (written != SyncOutcome::Done)
+            return ended(written);
+        return ended(m_failed > 0 || m_database.state == DatabaseState::Failed
+                         ? SyncOutcome::DoneWithErrors
+                         : SyncOutcome::Done);
+    }
+
+    // music-database.md section 11: after the copies of a run that ended `done` or
+    // `done-with-errors`.
+    SyncOutcome writeMusicDatabase()
+    {
+        if (m_stop)
+            return SyncOutcome::Stopped;
+        const SyncListing ipod = listIpod(m_request.mountPoint);
+        DatabaseBuild build;
+        if (!ipod.readable) {
+            build.result.state = DatabaseState::Failed;
+            build.result.reason = QStringLiteral("read-failed cannot list the iPod");
+        } else {
+            build = buildForIpod(m_library, ipod, m_request.mountPoint, m_request.libraryRoot,
+                                 m_request.database);
+        }
+        m_database = build.result;
+        if (build.built && build.changed) {
+            if (m_stop)
+                return SyncOutcome::Stopped;
+            DatabaseWriteHooks hooks;
+            hooks.failWrite = [this] {
+                return m_request.hooks.failWrite ? m_request.hooks.failWrite(++m_writes)
+                                                 : QString();
+            };
+            m_database =
+                writeDatabase(build, m_request.mountPoint, m_request.database.firmwareFolder,
+                              freeBytes(), clusterSize(), hooks);
+        }
+        for (const DatabaseLine &line : databaseLogLines(build, m_database))
+            log(line.warning ? Level::Warning : Level::Info, line.text);
+        if (m_database.state == DatabaseState::Failed && !thereNow())
+            return SyncOutcome::DeviceGone;
+        return SyncOutcome::Done;
     }
 
     SyncResult ended(SyncOutcome outcome)
@@ -641,6 +693,8 @@ private:
     bool m_progressSent = false;
 
     SyncPlan m_plan;
+    SyncListing m_library;
+    DatabaseResult m_database;
     std::unique_ptr<ConvertCache> m_cache;
     QSet<QString> m_liveKeys;
     int m_converted = 0;
