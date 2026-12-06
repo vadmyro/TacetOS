@@ -83,17 +83,36 @@ fi
 if [ "$type" != "S" ]; then
     if ! compgen -G "$toolchain/$TOOLCHAIN_BIN/*-gcc" >/dev/null; then
         echo "== toolchain: building into $toolchain (once)"
-        mkdir -p "$toolchain"
-        env "${TOOLCHAIN_ENV}_PREFIX=$toolchain" \
-            "${TOOLCHAIN_ENV}_BUILD=$toolchain/build" \
-            "${TOOLCHAIN_ENV}_DOWNLOAD=$toolchain/download" \
-            "$TOOLCHAIN_MIRROR_VAR=$TOOLCHAIN_MIRROR" \
-            "$src/$TOOLCHAIN_SCRIPT" --target="$TOOLCHAIN_ARCH" --makeflags="-j$jobs"
-        # The toolchain script exits with 0 even when a download fails: check its result.
-        if ! compgen -G "$toolchain/$TOOLCHAIN_BIN/*-gcc" >/dev/null; then
-            echo "build.sh: no compiler in $toolchain/$TOOLCHAIN_BIN after the toolchain build (see above)" >&2
-            exit 1
-        fi
+        # The sources of the compiler come from servers that are sometimes out of reach for a
+        # few minutes. The toolchain script exits with 0 even when a download fails, so the
+        # result is checked, and the build is tried again from a clean folder: the archives
+        # already downloaded are kept, except the ones that do not read back in full.
+        tries="${TACETOS_TOOLCHAIN_TRIES:-3}"
+        pause="${TACETOS_TOOLCHAIN_PAUSE:-60}"
+        try=1
+        while :; do
+            mkdir -p "$toolchain"
+            env "${TOOLCHAIN_ENV}_PREFIX=$toolchain" \
+                "${TOOLCHAIN_ENV}_BUILD=$toolchain/build" \
+                "${TOOLCHAIN_ENV}_DOWNLOAD=$toolchain/download" \
+                "$TOOLCHAIN_MIRROR_VAR=$TOOLCHAIN_MIRROR" \
+                "$src/$TOOLCHAIN_SCRIPT" --target="$TOOLCHAIN_ARCH" --makeflags="-j$jobs" || true
+            compgen -G "$toolchain/$TOOLCHAIN_BIN/*-gcc" >/dev/null && break
+            if [ "$try" -ge "$tries" ]; then
+                echo "build.sh: no compiler in $toolchain/$TOOLCHAIN_BIN after $tries toolchain builds (see above)" >&2
+                exit 1
+            fi
+            echo "== toolchain: no compiler after try $try of $tries, trying again in ${pause}s"
+            find "$toolchain" -mindepth 1 -maxdepth 1 ! -name download -exec rm -rf {} +
+            if [ -d "$toolchain/download" ]; then
+                for archive in "$toolchain/download"/*; do
+                    [ -f "$archive" ] || continue
+                    tar -tf "$archive" >/dev/null 2>&1 || rm -f "$archive"
+                done
+            fi
+            sleep "$pause"
+            try=$((try + 1))
+        done
     fi
     export PATH="$toolchain/$TOOLCHAIN_BIN:$PATH"
 fi
