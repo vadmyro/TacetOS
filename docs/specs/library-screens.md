@@ -574,6 +574,6 @@ All on fixtures made in a `QTemporaryDir` (`make_fake_library.py`, or files and 
 **Open points:**
 
 - **Large libraries.** The list reads every row of the cache at once in the thread of the screens. It is fine for some tens of thousands of tracks; past that, reading in the background is to look at again.
-- **Dropping files on the window** (D35) is the import, P7.13 (`import.md`).
+- **Dropping files on the window** (D35) is the import: `import.md` section 17.
 - **Editing the art** of a track, and choosing among several pictures of a folder, are not in v0.4.
 - **Forgetting the library** (`library.md` section 2) has no button yet.

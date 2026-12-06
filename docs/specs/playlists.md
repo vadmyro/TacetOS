@@ -4,7 +4,7 @@ The playlists of the library: the file format the firmware reads, how a playlist
 
 Decisions: D36 point 3 (smart playlists, playlist folders, a folder as a playlist), D67 (the categories in the Grouping tag), D73 (what belongs to the library follows its folder), D75 (the mirror), D76 (the choices of this spec).
 
-**What is not here.** The "to find" list made from an exported playlist (P7.9): it reads other formats and never writes a playlist. The playlists of the iPod in the file browser of the app (P7.12).
+**What is not here.** The "to find" list made from an exported playlist (`import.md` part 2): it reads other formats, and writes a plain playlist of its found tracks only when asked (`import.md` section 16). The playlists of the iPod in the file browser of the app (P7.12).
 
 ## 1. Words
 
