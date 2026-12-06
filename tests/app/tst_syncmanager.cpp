@@ -158,6 +158,7 @@ private slots:
     void previewLists();
     void previewTellsTheTracksLeftOutOfPlaylists();
     void previewMirrorBoxAndSpace();
+    void previewConversion();
     void upToDatePage();
     void removalQuestionAndRun();
     void planChangedShown();
@@ -624,6 +625,46 @@ void TstSyncManager::previewMirrorBoxAndSpace()
     mirror->click();
     QTRY_COMPARE(window->plan().removals.size(), 1);
     QVERIFY(manager->mirrorFor(kSerial));
+}
+
+// Sections 17.7 and 17.8: the box kept per serial, ffmpeg missing, then found.
+void TstSyncManager::previewConversion()
+{
+    Setup s(models_);
+    SyncManager *manager = s.manager();
+    manager->setSpaceSource(roomy);
+    bool found = false;
+    manager->setConverterSource([&found] {
+        return found ? sync::Converter{QStringLiteral("ffmpeg"), QStringLiteral("ffmpeg")}
+                     : sync::Converter{};
+    });
+    writeFile(QDir(s.library).filePath(QStringLiteral("Music/new.flac")));
+    SyncWindow *window = manager->open(kPort);
+    QTRY_COMPARE(window->page(), SyncWindow::Page::Preview);
+    QCheckBox *box = child<QCheckBox>(window, "syncSaveSpace");
+    QVERIFY(!box->isChecked());
+    QVERIFY(!manager->saveSpaceFor(kSerial));
+    QVERIFY(!child<QWidget>(window, "syncInstall")->isVisibleTo(window));
+    QCOMPARE(window->plan().copies.first().path, QStringLiteral("Music/new.flac"));
+
+    box->click();
+    QVERIFY(manager->saveSpaceFor(kSerial));
+    QTRY_COMPARE(window->page(), SyncWindow::Page::Preview);
+    QVERIFY(child<QLabel>(window, "syncSpaceNeedsFfmpeg")->isVisibleTo(window));
+    QVERIFY(child<QWidget>(window, "syncInstall")->isVisibleTo(window));
+    QVERIFY(!child<QPushButton>(window, "syncGo")->isEnabled());
+    // The plan is not made with the box on.
+    QCOMPARE(window->plan().copies.first().path, QStringLiteral("Music/new.flac"));
+
+    found = true;
+    child<QPushButton>(window, "syncCheckAgain")->click();
+    QTRY_COMPARE(window->page(), SyncWindow::Page::Preview);
+    QCOMPARE(window->plan().copies.first().path, QStringLiteral("Music/new.mp3"));
+    QVERIFY(child<QPushButton>(window, "syncGo")->isEnabled());
+    QVERIFY(!child<QWidget>(window, "syncInstall")->isVisibleTo(window));
+    QVERIFY(child<QWidget>(window, "syncRowConvert")->isVisibleTo(window));
+    QCOMPARE(child<QLabel>(window, "syncRowConvertValue")->text(), QStringLiteral("1 file"));
+    QVERIFY(child<QLabel>(window, "syncRowCopyValue")->text().contains(QStringLiteral("about ")));
 }
 
 // Section 9.2: nothing to do, Eject instead of Sync.
