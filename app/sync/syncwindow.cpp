@@ -223,6 +223,10 @@ void SyncWindow::buildPages(QStackedWidget *pages)
     upToDate_->setVisible(false);
     previewLayout->addWidget(changed_);
     previewLayout->addWidget(upToDate_);
+    databaseLine_ = makeLabel(QStringLiteral("syncDatabaseLine"), preview);
+    databaseLine_->setText(tr("Music database: to update"));
+    databaseLine_->setVisible(false);
+    previewLayout->addWidget(databaseLine_);
     copyRow_ = makeRow(QStringLiteral("syncRowCopy"), tr("To copy"), false, preview);
     replaceRow_ = makeRow(QStringLiteral("syncRowReplace"), tr("To replace"), false, preview);
     convertRow_ = makeRow(QStringLiteral("syncRowConvert"), tr("To convert"), false, preview);
@@ -308,10 +312,13 @@ void SyncWindow::buildPages(QStackedWidget *pages)
     endCounts_ = makeLabel(QStringLiteral("syncEndCounts"), end);
     endSpace_ = makeLabel(QStringLiteral("syncEndSpace"), end, "secondary");
     endFailures_ = makeList(QStringLiteral("syncEndFailures"), end);
+    endDatabase_ = makeLabel(QStringLiteral("syncEndDatabase"), end, "danger");
+    endDatabase_->setVisible(false);
     endEject_ = makeLabel(QStringLiteral("syncEndEject"), end);
     endLayout->addWidget(endFirst_);
     endLayout->addWidget(endCounts_);
     endLayout->addWidget(endFailures_);
+    endLayout->addWidget(endDatabase_);
     endLayout->addWidget(endSpace_);
     endLayout->addWidget(endEject_);
     endLayout->addStretch(1);
@@ -441,26 +448,31 @@ void SyncWindow::refresh()
     converterFound_ = manager_.converter().found();
     const sync::SourceOptions options{saveSpace_->isChecked() && converterFound_, converterFound_};
     const QString convertFolder = manager_.convertFolder();
+    const sync::DatabaseSettings database = manager_.databaseSettings(port_);
     // A run writes the index of the cache itself.
     const bool keepProbes = !manager_.running();
-    QThread *thread = QThread::create(
-        [this, generation, root, mount, mirror, playlists, options, convertFolder, keepProbes] {
-            sync::SyncListing library = sync::listLibrary(root);
-            sync::ConvertCache cache(convertFolder);
-            cache.load();
-            sync::applyConversion(library, root, cache, options);
-            if (keepProbes)
-                cache.save();
-            const sync::SyncPlan plan =
-                sync::planWithPlaylists(library, sync::listIpod(mount), mirror, playlists);
-            QMetaObject::invokeMethod(
-                this,
-                [this, generation, plan] {
-                    if (generation == generation_ && page_ == Page::Comparing)
-                        showPlan(plan);
-                },
-                Qt::QueuedConnection);
-        });
+    QThread *thread = QThread::create([this, generation, root, mount, mirror, playlists, options,
+                                       convertFolder, database, keepProbes] {
+        sync::SyncListing library = sync::listLibrary(root);
+        sync::ConvertCache cache(convertFolder);
+        cache.load();
+        sync::applyConversion(library, root, cache, options);
+        if (keepProbes)
+            cache.save();
+        const sync::SyncListing ipod = sync::listIpod(mount);
+        sync::SyncPlan plan = sync::planWithPlaylists(library, ipod, mirror, playlists);
+        // music-database.md section 11.1: nothing else to do, but the database differs.
+        if (plan.isEmpty() && plan.playlistsError.isEmpty() && ipod.readable)
+            plan.database =
+                sync::databaseNeedsUpdate(sync::buildForIpod(library, ipod, mount, root, database));
+        QMetaObject::invokeMethod(
+            this,
+            [this, generation, plan] {
+                if (generation == generation_ && page_ == Page::Comparing)
+                    showPlan(plan);
+            },
+            Qt::QueuedConnection);
+    });
     thread->setParent(this);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
@@ -483,6 +495,7 @@ void SyncWindow::showPlan(const sync::SyncPlan &plan)
                            ? tr("The playlists could not be prepared: %1").arg(plan_.playlistsError)
                            : tr("The iPod is up to date."));
     upToDate_->setVisible(failed || plan_.isEmpty());
+    databaseLine_->setVisible(!failed && plan_.database);
     if (failed)
         sync_->setEnabled(false);
     showPage(Page::Preview);
@@ -837,6 +850,11 @@ void SyncWindow::showEnd(const sync::SyncResult &result)
         endFailures_->addItem(failure.path + QStringLiteral(": ") + step);
     }
     endFailures_->setVisible(endFailures_->count() > 0);
+    // music-database.md section 11.5, with the reason in the details (the journal).
+    endDatabase_->setText(tr("The music database could not be written. The iPod will show your "
+                             "music in its file browser."));
+    endDatabase_->setToolTip(result.database.reason);
+    endDatabase_->setVisible(result.database.state == sync::DatabaseState::Failed);
 
     const SyncManager::VolumeSpace space = manager_.volumeSpace(port_);
     endSpace_->setVisible(space.total > 0);

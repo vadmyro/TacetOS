@@ -138,6 +138,8 @@ private:
     QLabel *after_ = nullptr;
     QLabel *noSpace_ = nullptr;
     QLabel *upToDate_ = nullptr;
+    QLabel *databaseLine_ = nullptr;
+    QLabel *endDatabase_ = nullptr;
     QCheckBox *mirror_ = nullptr;
     QCheckBox *eject_ = nullptr;
     Row convertRow_;

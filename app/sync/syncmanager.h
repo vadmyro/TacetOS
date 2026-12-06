@@ -107,6 +107,8 @@ public:
     QString convertFolder() const;
     // Where the playlists of a sync of this iPod come from (playlists.md section 7.4).
     sync::PlaylistSources playlistSources(const QString &port) const;
+    // music-database.md section 11.1: the firmware folder and the model of this iPod.
+    sync::DatabaseSettings databaseSettings(const QString &port) const;
 
     bool startRun(const QString &port, bool mirror,
                   const std::optional<sync::SyncPlan> &shown = {});

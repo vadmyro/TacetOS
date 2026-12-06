@@ -197,6 +197,25 @@ sync::PlaylistSources SyncManager::playlistSources(const QString &port) const
                           wizard::ProgressStore::safeSerial(keyOf(port)))};
 }
 
+sync::DatabaseSettings SyncManager::databaseSettings(const QString &port) const
+{
+    sync::DatabaseSettings settings;
+    settings.firmwareFolder = QString(device::kFirmwareFolder);
+    settings.cacheFile = playlistSources(port).cacheFile;
+    const auto entry = model_.entry(port);
+    if (!entry || !entry->ipod)
+        return settings;
+    for (const device::Model &model : models_) {
+        if (model.id != entry->ipod->model)
+            continue;
+        settings.modelKnown = true;
+        settings.firmwareFolder = model.firmwareFolder;
+        // Every model but the Nano 2G has `ata` storage and the volume prefix (section 7.2).
+        settings.volumePrefix = model.id != QLatin1String("nano-2g");
+    }
+    return settings;
+}
+
 bool SyncManager::beginRun(const QString &port)
 {
     if (running())
@@ -241,6 +260,7 @@ bool SyncManager::startRun(const QString &port, bool mirror,
     const sync::PlaylistSources playlists = playlistSources(port);
     request.cacheFile = playlists.cacheFile;
     request.playlistStaging = playlists.stagingFolder;
+    request.database = databaseSettings(port);
     request.convertFolder = convertFolder();
     request.converter = converter();
     // Sync is off with the box on and no ffmpeg: the box counts only with one.
