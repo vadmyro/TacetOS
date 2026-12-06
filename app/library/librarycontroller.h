@@ -3,8 +3,12 @@
 
 #pragma once
 
+#include "importjob.h"
+#include "importsettings.h"
+#include "journallevel.h"
 #include "location.h"
 #include "settings.h"
+#include "watchedfolder.h"
 #include "watcher.h"
 #include "worker.h"
 
@@ -38,6 +42,10 @@ struct ScanStatus
     int total = 0; // 0 when not known
     QString job;   // the name of the job, for `Job`
     QString error; // the error of the worker (`folder-missing`, `cache`, `walk`), for `Failed`
+    // Import section 17.2: the second line when it is not the count, and a Stop that is not the
+    // scan's.
+    QString detail;
+    bool stoppable = false;
 
     // The scan is running, so Stop is offered.
     bool scanning() const { return state == ScanState::Listing || state == ScanState::Reading; }
@@ -47,6 +55,9 @@ struct ScanStatus
 QString scanErrorText(const QString &error);
 // The text of a folder refusal for the user (section 12), empty for none.
 QString folderRefusalText(library::FolderRefusal refusal);
+
+// The text of a refusal of a watched folder (import section 18), empty for none.
+QString watchedRefusalText(import::WatchedRefusal refusal);
 
 // What the pages of the library need (section 2.1): the location, the worker and the watcher
 // of the library folder, the counts of the sidebar, the state of the scan, and the state of
@@ -65,7 +76,7 @@ public:
     void setIpodMounts(std::function<QStringList()> mounts) { ipodMounts_ = std::move(mounts); }
     void setHomeFolder(const QString &folder) { homeFolder_ = folder; }
     void setWorkerOptions(const library::WorkerOptions &options) { workerOptions_ = options; }
-    void setJournal(journal::Journal *journal) { journal_ = journal; }
+    void setJournal(journal::Journal *journal);
     journal::Journal *journal() const { return journal_; }
 
     // Reads `location.json`. With a library `ready`, the worker starts and a scan runs with
@@ -108,6 +119,25 @@ public:
     void setSyncRunning(bool running);
     bool syncRunning() const { return syncRunning_; }
 
+    // Import section 11: the settings of this computer, read at `start`.
+    import::ImportSettings importSettings() const { return importSettings_; }
+    void setImportMode(import::ImportMode mode);
+    // Section 10: the checks, then the choice and a look (trigger `set`). A refusal changes
+    // nothing.
+    import::WatchedRefusal setWatchedFolder(const QString &path);
+    void clearWatchedFolder();
+    // Check now of the Import section (trigger `request`).
+    void checkWatchedNow();
+    bool watchedAvailable() const { return watched_->available(); }
+    // Import sections 7 and 17.1: a run on these local files and folders (the library must be
+    // `ready`). The lists and the playlists among them are handed on when it ends.
+    void startImport(const QStringList &sources, import::ImportOrigin origin);
+    bool importing() const { return importJob_->isBusy(); }
+    import::ImportJob *importJob() const { return importJob_.get(); }
+    import::WatchedFolder *watchedFolder() const { return watched_.get(); }
+    // The last run that ended, for the summary bar.
+    import::ImportReport lastImportReport() const { return lastReport_; }
+
     // Section 2.1, quitting: stops the scan and waits for the job that runs.
     void shutdown();
 
@@ -119,6 +149,15 @@ signals:
     // placing and a rules job. The list reads its rows again.
     void tracksChanged();
     void statusChanged();
+    // Import section 9: a run ended.
+    void importFinished(const tacetos::import::ImportReport &report,
+                        tacetos::import::ImportOrigin origin);
+    // Import section 7.2 step 5: the list files a run was given (To find) and the playlist
+    // files (the import of playlists). Absolute paths.
+    void listsDropped(const QStringList &paths);
+    void playlistsDropped(const QStringList &paths);
+    // The settings of the import changed, or the watched folder was found gone or back.
+    void importSettingsChanged();
 
 private:
     void startWorker();
@@ -126,6 +165,10 @@ private:
     void refreshState();
     void refreshCounts();
     void setStatus(const ScanStatus &status);
+    void syncWatched();
+    void onImportProgress(const QString &phase, int done, int total);
+    void onImportFinished(const import::ImportReport &report);
+    void log(journal::Level level, const QString &text);
     void onScanFinished(const library::ScanResult &result);
 
     QString dataFolder_;
@@ -143,6 +186,13 @@ private:
     int inboxCount_ = 0;
     ScanStatus status_;
     ScanStatus lastScan_;
+    // The import (docs/specs/import.md section 20): the job is destroyed before the worker.
+    import::ImportSettings importSettings_;
+    std::unique_ptr<import::ImportJob> importJob_;
+    std::unique_ptr<import::WatchedFolder> watched_;
+    import::ImportOrigin importOrigin_ = import::ImportOrigin::Drop;
+    import::ImportReport lastReport_;
+    bool watchStartPending_ = false;
 };
 
 } // namespace tacetos

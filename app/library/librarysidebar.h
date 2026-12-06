@@ -20,9 +20,11 @@ enum class MainPage {
     Library,
     ToSort,
     Rules,
+    // After To sort in the sidebar, Ctrl+5 (import.md 17.5).
+    ToFind,
 };
 
-// The sidebar: four items with their counts, and the status of the scan at the bottom
+// The sidebar: five items with their counts, and the status of the scan at the bottom
 // (sections 2 and 4). It shows what it is given and says which page the user asks for.
 class LibrarySidebar : public QWidget
 {
@@ -61,11 +63,11 @@ signals:
 private:
     void updateAccessibleName(MainPage page);
 
-    QPushButton *items_[4] = {};
-    QLabel *names_[4] = {};
-    QLabel *counts_[4] = {};
-    int numbers_[4] = {};
-    bool numberShown_[4] = {};
+    QPushButton *items_[5] = {};
+    QLabel *names_[5] = {};
+    QLabel *counts_[5] = {};
+    int numbers_[5] = {};
+    bool numberShown_[5] = {};
     MainPage current_ = MainPage::Ipods;
     bool libraryShown_ = true;
     bool libraryReady_ = true;

@@ -5,6 +5,7 @@
 
 #include "artisttable.h"
 #include "cache.h"
+#include "import/importsettingsview.h"
 #include "library/artisttablemodel.h"
 #include "library/librarycontroller.h"
 #include "rules.h"
@@ -243,6 +244,11 @@ RulesPage::RulesPage(LibraryController *controller, QWidget *parent)
     layout->addLayout(folderRow);
     connect(show_, &QPushButton::clicked, this, &RulesPage::showFolder);
     connect(change_, &QPushButton::clicked, this, &RulesPage::changeFolder);
+
+    // Import section 17.4, after the library folder.
+    heading(QCoreApplication::translate("import", "Import"));
+    importSettings_ = new ImportSettingsView(controller_, content);
+    layout->addWidget(importSettings_);
 
     const struct
     {

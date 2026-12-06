@@ -46,9 +46,14 @@ LibrarySidebar::LibrarySidebar(QWidget *parent) : QWidget(parent)
     layout->setContentsMargins(kMargin, kMargin, kMargin, kMargin);
     layout->setSpacing(2);
 
-    const QString texts[4] = {ltr("iPods"), ltr("Library"), ltr("To sort"), ltr("Rules")};
-    const char *objectNames[4] = {"itemIpods", "itemLibrary", "itemToSort", "itemRules"};
-    for (int i = 0; i < 4; ++i) {
+    const QString texts[5] = {ltr("iPods"), ltr("Library"), ltr("To sort"), ltr("Rules"),
+                              ltr("To find")};
+    const char *objectNames[5] = {"itemIpods", "itemLibrary", "itemToSort", "itemRules",
+                                  "itemToFind"};
+    // To find comes after To sort, before Rules.
+    const int order[5] = {0, 1, 2, 4, 3};
+    for (int k = 0; k < 5; ++k) {
+        const int i = order[k];
         auto *button = new QPushButton(this);
         button->setObjectName(QString::fromLatin1(objectNames[i]));
         button->setProperty("role", QStringLiteral("sidebar-item"));
@@ -122,7 +127,7 @@ LibrarySidebar::LibrarySidebar(QWidget *parent) : QWidget(parent)
 void LibrarySidebar::setCurrent(MainPage page)
 {
     current_ = page;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         const bool on = MainPage(i) == page;
         items_[i]->setChecked(on);
         QFont font = fontFor(TextStyle::Body);
@@ -134,7 +139,7 @@ void LibrarySidebar::setCurrent(MainPage page)
 
 void LibrarySidebar::clearCurrent()
 {
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         items_[i]->setChecked(false);
         names_[i]->setFont(fontFor(TextStyle::Body));
     }
@@ -157,7 +162,7 @@ void LibrarySidebar::setLibraryShown(bool shown)
     if (playlists_)
         playlists_->setVisible(shown);
     libraryShown_ = shown;
-    for (int i = 1; i < 4; ++i)
+    for (int i = 1; i < 5; ++i)
         items_[i]->setVisible(shown);
     status_->setVisible(shown);
 }
@@ -169,18 +174,19 @@ void LibrarySidebar::setLibraryReady(bool ready)
         playlists_->setEnabled(ready);
     items_[int(MainPage::ToSort)]->setEnabled(ready);
     items_[int(MainPage::Rules)]->setEnabled(ready);
-    for (int i = 2; i < 4; ++i)
+    items_[int(MainPage::ToFind)]->setEnabled(ready);
+    for (int i = 2; i < 5; ++i)
         names_[i]->setProperty("role", ready ? QVariant() : QStringLiteral("secondary"));
-    for (int i = 2; i < 4; ++i) {
+    for (int i = 2; i < 5; ++i) {
         names_[i]->style()->unpolish(names_[i]);
         names_[i]->style()->polish(names_[i]);
     }
     if (!ready) {
         // The counts are hidden while the library is not ready.
-        for (int i = 1; i < 4; ++i)
+        for (int i = 1; i < 5; ++i)
             counts_[i]->hide();
     } else {
-        for (int i = 1; i < 4; ++i)
+        for (int i = 1; i < 5; ++i)
             counts_[i]->setVisible(numberShown_[i]);
     }
 }
@@ -228,7 +234,9 @@ void LibrarySidebar::setStatus(const ScanStatus &status)
         break;
     case ScanState::Job:
         first = status.job;
-        if (status.total > 0) {
+        if (!status.detail.isEmpty()) {
+            second = status.detail;
+        } else if (status.total > 0) {
             second = ltr("%1 of %2").arg(number(status.done), number(status.total));
             showBar = true;
         }
@@ -257,7 +265,7 @@ void LibrarySidebar::setStatus(const ScanStatus &status)
         bar_->setRange(0, status.total);
         bar_->setValue(status.done);
     }
-    stop_->setVisible(status.scanning());
+    stop_->setVisible(status.scanning() || status.stoppable);
     status_->setAccessibleName(second.isEmpty() ? first : first + QStringLiteral(". ") + second);
 }
 

@@ -17,6 +17,7 @@
 #include <QWidget>
 #include <functional>
 
+class QAction;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -105,6 +106,10 @@ public:
     QLabel *holds() const { return holds_; }
     QLabel *canSort() const { return canSort_; }
     QPushButton *sortInboxButton() const { return sortAll_; }
+    QPushButton *importButton() const { return importMusic_; }
+    QAction *chooseFilesAction() const { return chooseFiles_; }
+    QAction *chooseFolderAction() const { return chooseFolder_; }
+    QLabel *emptyDropLabel() const { return emptyDrop_; }
     QLabel *summary() const { return summary_; }
     QLabel *failed() const { return failed_; }
     QLabel *reading() const { return reading_; }
@@ -197,6 +202,10 @@ private:
     QLabel *holds_ = nullptr;
     QLabel *canSort_ = nullptr;
     QPushButton *sortAll_ = nullptr;
+    QPushButton *importMusic_ = nullptr;
+    QAction *chooseFiles_ = nullptr;
+    QAction *chooseFolder_ = nullptr;
+    QLabel *emptyDrop_ = nullptr;
     QLabel *summary_ = nullptr;
     QLabel *failed_ = nullptr;
     QLabel *reading_ = nullptr;

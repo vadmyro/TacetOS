@@ -4,10 +4,12 @@
 #include "library/librarycontroller.h"
 
 #include "cache.h"
+#include "importconstants.h"
 #include "journalbridge.h"
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 
 namespace tacetos {
 
@@ -53,9 +55,64 @@ QString folderRefusalText(FolderRefusal refusal)
     return QString();
 }
 
+QString watchedRefusalText(import::WatchedRefusal refusal)
+{
+    using import::WatchedRefusal;
+    switch (refusal) {
+    case WatchedRefusal::None:
+        return QString();
+    case WatchedRefusal::Missing:
+        return folderRefusalText(FolderRefusal::Missing);
+    case WatchedRefusal::ReadOnly:
+        return folderRefusalText(FolderRefusal::ReadOnly);
+    case WatchedRefusal::TooBroad:
+        return folderRefusalText(FolderRefusal::TooBroad);
+    case WatchedRefusal::AppData:
+        return folderRefusalText(FolderRefusal::AppData);
+    case WatchedRefusal::InsideLibrary:
+        return ltr("This folder is in your library. Choose a folder outside it.");
+    case WatchedRefusal::OnIpod:
+        return folderRefusalText(FolderRefusal::OnIpod);
+    }
+    return QString();
+}
+
 LibraryController::LibraryController(const QString &dataFolder, QObject *parent)
     : QObject(parent), dataFolder_(dataFolder)
 {
+    importJob_ = std::make_unique<import::ImportJob>();
+    watched_ = std::make_unique<import::WatchedFolder>();
+    connect(importJob_.get(), &import::ImportJob::importStarted, this,
+            [this](import::ImportOrigin origin) {
+                importOrigin_ = origin;
+                watched_->setBusy(true);
+            });
+    connect(importJob_.get(), &import::ImportJob::importProgress, this,
+            &LibraryController::onImportProgress);
+    connect(importJob_.get(), &import::ImportJob::importFinished, this,
+            &LibraryController::onImportFinished);
+    connect(watched_.get(), &import::WatchedFolder::importWanted, this,
+            [this](const import::ImportRequest &request) { importJob_->start(request); });
+    connect(watched_.get(), &import::WatchedFolder::availabilityChanged, this,
+            [this] { emit importSettingsChanged(); });
+}
+
+void LibraryController::log(journal::Level level, const QString &text)
+{
+    if (journal_)
+        journal_->add(level, journal::Domain::Library, QString(), text);
+}
+
+void LibraryController::setJournal(journal::Journal *journal)
+{
+    journal_ = journal;
+    if (journal) {
+        import::connectToJournal(importJob_.get(), journal);
+        connect(watched_.get(), &import::WatchedFolder::logLine, journal,
+                [journal](journal::Level level, const QString &text) {
+                    journal->add(level, journal::Domain::Library, QString(), text);
+                });
+    }
 }
 
 LibraryController::~LibraryController()
@@ -65,6 +122,12 @@ LibraryController::~LibraryController()
 
 void LibraryController::start()
 {
+    const import::ImportSettingsLoad loaded = import::loadImportSettings(dataFolder_);
+    importSettings_ = loaded.settings;
+    if (!loaded.reason.isEmpty())
+        log(journal::Level::Warning,
+            QStringLiteral("import settings cannot be used: ") + loaded.reason);
+    watchStartPending_ = true;
     refreshState();
     if (!folder_.isEmpty())
         startWorker();
@@ -131,6 +194,7 @@ void LibraryController::startWorker()
     connect(worker, &LibraryWorker::scanFinished, this, [this] { emit tracksChanged(); });
     connect(worker, &LibraryWorker::tagsWritten, this, [this] { emit tracksChanged(); });
     worker->start();
+    importJob_->setWorker(worker);
     // The state was said before this worker existed: the pages bind the worker they listen to
     // when the state is said, so it is said again.
     emit stateChanged();
@@ -139,6 +203,7 @@ void LibraryController::startWorker()
 void LibraryController::stopWorker()
 {
     // The watcher goes first: it only asks the worker for scans.
+    importJob_->setWorker(nullptr);
     watcher_.reset();
     worker_.reset();
 }
@@ -161,6 +226,10 @@ void LibraryController::onScanFinished(const ScanResult &result)
     lastScan_ = status;
     if (watcher_)
         watcher_->scanEnded();
+    if (watchStartPending_ && result.outcome == ScanOutcome::Done) {
+        watchStartPending_ = false;
+        watched_->trigger(import::WatchReason::Start);
+    }
     refreshState();
     refreshCounts();
     if (status_.state != ScanState::Job)
@@ -182,8 +251,39 @@ void LibraryController::refreshState()
     state_ = now.state;
     folder_ = now.folder;
     settingsProblem_ = problem;
+    syncWatched();
     if (changed)
         emit stateChanged();
+}
+
+// The watched folder follows the library: its root, and whether it is `ready`.
+void LibraryController::syncWatched()
+{
+    QStringList mounts;
+    if (ipodMounts_)
+        mounts = ipodMounts_();
+    watched_->setLibrary(folder_, QDir(dataFolder_).filePath(kCacheFile), mounts);
+    watched_->setReady(state_ == LibraryState::Ready);
+    const QString wanted = importSettings_.watched;
+    if (wanted == watched_->folder())
+        return;
+    if (wanted.isEmpty()) {
+        watched_->setFolder(QString());
+        return;
+    }
+    // Section 10: a folder that cannot be used any more (the library moved onto it, for
+    // example) is not looked at; a folder gone is only waited for.
+    import::WatchedContext context;
+    context.dataFolder = dataFolder_;
+    context.root = state_ == LibraryState::Ready ? folder_ : QString();
+    context.ipodMounts = mounts;
+    context.homeFolder = homeFolder_;
+    const import::WatchedRefusal refusal = import::checkWatchedFolder(context, wanted);
+    if (refusal == import::WatchedRefusal::None || refusal == import::WatchedRefusal::Missing)
+        watched_->setFolder(wanted);
+    else
+        log(journal::Level::Warning,
+            QStringLiteral("watched folder refused: ") + import::watchedRefusalName(refusal));
 }
 
 void LibraryController::refreshCounts()
@@ -261,10 +361,15 @@ void LibraryController::windowActivated()
 {
     if (watcher_)
         watcher_->windowActivated();
+    watched_->windowActivated();
 }
 
 void LibraryController::stopScan()
 {
+    if (importJob_->isBusy()) {
+        importJob_->stop();
+        return;
+    }
     if (worker_)
         worker_->stopScan();
 }
@@ -290,8 +395,115 @@ void LibraryController::clearJob()
         setStatus(lastScan_);
 }
 
+void LibraryController::setImportMode(import::ImportMode mode)
+{
+    if (importSettings_.mode == mode)
+        return;
+    importSettings_.mode = mode;
+    import::saveImportSettings(dataFolder_, importSettings_);
+    emit importSettingsChanged();
+}
+
+import::WatchedRefusal LibraryController::setWatchedFolder(const QString &path)
+{
+    import::WatchedContext context;
+    context.dataFolder = dataFolder_;
+    context.root = state_ == LibraryState::Ready ? folder_ : QString();
+    if (ipodMounts_)
+        context.ipodMounts = ipodMounts_();
+    context.homeFolder = homeFolder_;
+    const import::WatchedRefusal refusal = import::checkWatchedFolder(context, path);
+    if (refusal != import::WatchedRefusal::None) {
+        log(journal::Level::Warning,
+            QStringLiteral("watched folder refused: ") + import::watchedRefusalName(refusal));
+        return refusal;
+    }
+    importSettings_.watched = QDir::cleanPath(path);
+    import::saveImportSettings(dataFolder_, importSettings_);
+    watched_->setFolder(importSettings_.watched);
+    log(journal::Level::Info, QStringLiteral("watched folder set"));
+    emit importSettingsChanged();
+    watched_->trigger(import::WatchReason::Set);
+    return refusal;
+}
+
+void LibraryController::clearWatchedFolder()
+{
+    if (importSettings_.watched.isEmpty())
+        return;
+    importSettings_.watched.clear();
+    import::saveImportSettings(dataFolder_, importSettings_);
+    watched_->setFolder(QString());
+    log(journal::Level::Info, QStringLiteral("watched folder cleared"));
+    emit importSettingsChanged();
+}
+
+void LibraryController::checkWatchedNow()
+{
+    watched_->trigger(import::WatchReason::Request);
+}
+
+void LibraryController::startImport(const QStringList &sources, import::ImportOrigin origin)
+{
+    if (state_ != LibraryState::Ready || sources.isEmpty())
+        return;
+    import::ImportRequest request;
+    request.sources = sources;
+    request.origin = origin;
+    request.mode = importSettings_.mode;
+    request.root = folder_;
+    request.cacheFile = QDir(dataFolder_).filePath(kCacheFile);
+    if (ipodMounts_)
+        request.ipodMounts = ipodMounts_();
+    importJob_->start(request);
+}
+
+// Import section 17.2, the progress in the status of the sidebar.
+void LibraryController::onImportProgress(const QString &phase, int done, int total)
+{
+    ScanStatus status;
+    status.state = ScanState::Job;
+    status.stoppable = true;
+    const bool watched = importOrigin_ == import::ImportOrigin::Watched;
+    if (phase == QLatin1String("sorting")) {
+        status.job = ltr("Sorting");
+    } else if (phase == QLatin1String("walking") || total == 0) {
+        status.job =
+            watched ? ltr("Importing from %1").arg(QFileInfo(importSettings_.watched).fileName())
+                    : ltr("Looking at what you dropped");
+        status.detail = ltr("%1 found").arg(done);
+    } else {
+        status.job =
+            watched ? ltr("Importing from %1").arg(QFileInfo(importSettings_.watched).fileName())
+                    : ltr("Importing");
+        status.done = done;
+        status.total = total;
+    }
+    setStatus(status);
+}
+
+void LibraryController::onImportFinished(const import::ImportReport &report)
+{
+    lastReport_ = report;
+    watched_->setBusy(false);
+    if (status_.state == ScanState::Job)
+        setStatus(lastScan_);
+    refreshCounts();
+    emit tracksChanged();
+    emit importFinished(report, importOrigin_);
+    // The zips of CSV files go with the list files: the page reads their `.csv` entries.
+    QStringList lists = report.listFiles;
+    for (const import::ListArchive &archive : report.listArchives)
+        lists << archive.path;
+    if (!lists.isEmpty())
+        emit listsDropped(lists);
+    if (!report.playlistFiles.isEmpty())
+        emit playlistsDropped(report.playlistFiles);
+}
+
 void LibraryController::shutdown()
 {
+    importJob_->stop();
     if (worker_)
         worker_->shutdown();
 }

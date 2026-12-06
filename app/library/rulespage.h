@@ -23,6 +23,7 @@ class QTableView;
 namespace tacetos {
 
 class ArtistTableModel;
+class ImportSettingsView;
 class LibraryController;
 
 // The editor of the rules (docs/specs/library-screens.md section 10): the library folder, the
@@ -81,6 +82,7 @@ public:
 
     QLabel *message() const { return message_; }
     QLabel *folderLabel() const { return folderLabel_; }
+    ImportSettingsView *importSettings() const { return importSettings_; }
     QPushButton *showButton() const { return show_; }
     QPushButton *changeButton() const { return change_; }
     QListWidget *list(Section section) const;
@@ -174,6 +176,7 @@ private:
 
     QLabel *message_ = nullptr;
     QLabel *folderLabel_ = nullptr;
+    ImportSettingsView *importSettings_ = nullptr;
     QPushButton *show_ = nullptr;
     QPushButton *change_ = nullptr;
     Block blocks_[3];

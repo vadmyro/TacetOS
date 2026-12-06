@@ -8,15 +8,18 @@
 #include "style/appfont.h"
 #include "walk.h"
 
+#include <QAction>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSaveFile>
@@ -83,6 +86,32 @@ ToSortPage::ToSortPage(LibraryController *controller, QWidget *parent)
     sortAll_->setObjectName(QStringLiteral("toSortAll"));
     sortAll_->setProperty("role", QStringLiteral("primary"));
     sortAll_->setFont(fontFor(TextStyle::Button));
+    importMusic_ = new QPushButton(QCoreApplication::translate("import", "Import music..."), top_);
+    importMusic_->setObjectName(QStringLiteral("toSortImport"));
+    importMusic_->setProperty("role", QStringLiteral("secondary"));
+    importMusic_->setFont(fontFor(TextStyle::Button));
+    auto *importMenu = new QMenu(importMusic_);
+    chooseFiles_ = importMenu->addAction(QCoreApplication::translate("import", "Choose files..."));
+    chooseFolder_ =
+        importMenu->addAction(QCoreApplication::translate("import", "Choose a folder..."));
+    importMusic_->setMenu(importMenu);
+    connect(chooseFiles_, &QAction::triggered, this, [this] {
+        const QStringList files = QFileDialog::getOpenFileNames(
+            this, QCoreApplication::translate("import", "Choose files..."), QString(),
+            QCoreApplication::translate(
+                "import",
+                "Music, archives and lists (*.mp3 *.flac *.ogg *.opus *.m4a *.aac *.wav *.aiff "
+                "*.aif *.wma *.ape *.alac *.mpc *.wv *.zip *.csv *.tsv *.txt *.m3u *.m3u8)"));
+        if (!files.isEmpty())
+            controller_->startImport(files, import::ImportOrigin::Dialog);
+    });
+    connect(chooseFolder_, &QAction::triggered, this, [this] {
+        const QString folder = QFileDialog::getExistingDirectory(
+            this, QCoreApplication::translate("import", "Choose a folder..."));
+        if (!folder.isEmpty())
+            controller_->startImport({folder}, import::ImportOrigin::Dialog);
+    });
+    topRow->addWidget(importMusic_, 0, Qt::AlignTop);
     topRow->addWidget(sortAll_, 0, Qt::AlignTop);
     topLayout->addLayout(topRow);
     summary_ = new QLabel(top_);
@@ -134,6 +163,13 @@ ToSortPage::ToSortPage(LibraryController *controller, QWidget *parent)
     emptyLayout->addWidget(emptyTitle_);
     emptyLayout->addWidget(emptyText_);
     emptyLayout->addWidget(showInbox_, 0, Qt::AlignCenter);
+    emptyDrop_ =
+        new QLabel(QCoreApplication::translate("import", "Or drop music on this window."), empty_);
+    emptyDrop_->setObjectName(QStringLiteral("toSortEmptyDrop"));
+    emptyDrop_->setProperty("role", QStringLiteral("secondary"));
+    emptyDrop_->setFont(fontFor(TextStyle::Secondary));
+    emptyDrop_->setAlignment(Qt::AlignCenter);
+    emptyLayout->addWidget(emptyDrop_);
     empty_->hide();
     outer->addWidget(empty_, 1);
 
