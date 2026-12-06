@@ -73,6 +73,10 @@ TrackInfo readTrackAs(const QString &absolutePath, const QString &format);
 // Section 4.4: the cover art of the file.
 EmbeddedArt readEmbeddedArt(const QString &absolutePath);
 
+// The bytes of the front cover of the file, or else of its first picture, whatever its
+// kind (docs/specs/sync.md section 17.5). Empty without one.
+QByteArray readEmbeddedPicture(const QString &absolutePath);
+
 // Section 4.3: the categories of the raw values found in a file. Each value keeps its first
 // line, is cut, split on `;` and trimmed; empty pieces go, and a piece that only differs by
 // letter case from an earlier one is dropped.

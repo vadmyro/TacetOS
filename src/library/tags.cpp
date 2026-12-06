@@ -4,6 +4,7 @@
 #include "tags.h"
 
 #include "libraryconstants.h"
+#include "tagfile.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -355,18 +356,22 @@ PictureList picturesOf(TagLib::File *file)
     return out;
 }
 
-// The front cover when there is one, else the first picture; None when it is not usable.
+// The front cover when there is one, else the first picture. The list is not empty.
+const Picture *frontPicture(const PictureList &pictures)
+{
+    for (const Picture &picture : pictures) {
+        if (picture.front)
+            return &picture;
+    }
+    return &pictures.first();
+}
+
+// The picture of frontPicture(); None when it is not usable.
 EmbeddedArt chooseArt(const PictureList &pictures)
 {
     if (pictures.isEmpty())
         return {};
-    const Picture *chosen = &pictures.first();
-    for (const Picture &picture : pictures) {
-        if (picture.front) {
-            chosen = &picture;
-            break;
-        }
-    }
+    const Picture *chosen = frontPicture(pictures);
     if (chosen->bytes.isEmpty() || chosen->bytes.size() > kArtMaxBytes)
         return {};
     const ArtKind kind = artKindOf(chosen->bytes);
@@ -376,6 +381,28 @@ EmbeddedArt chooseArt(const PictureList &pictures)
 }
 
 } // namespace
+
+std::unique_ptr<TagLib::File> openTagFile(const QString &absolutePath)
+{
+    bool noReader = false;
+    return openFile(absolutePath, &noReader);
+}
+
+QByteArray readEmbeddedPicture(const QString &absolutePath)
+{
+    try {
+        const std::unique_ptr<TagLib::File> file = openTagFile(absolutePath);
+        if (!file || !file->isValid())
+            return {};
+        const PictureList pictures = picturesOf(file.get());
+        if (pictures.isEmpty())
+            return {};
+        const Picture *chosen = frontPicture(pictures);
+        return chosen->bytes.size() > kArtMaxBytes ? QByteArray() : chosen->bytes;
+    } catch (const std::exception &) {
+        return {};
+    }
+}
 
 QString statusName(ReadStatus status)
 {
