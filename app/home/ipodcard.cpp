@@ -8,12 +8,14 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSettings>
 #include <QSvgRenderer>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -25,7 +27,6 @@ using namespace device;
 namespace {
 
 constexpr int kDrawingHeight = 112;
-constexpr int kBarHeight = 6;
 
 QString htr(const char *text)
 {
@@ -153,13 +154,16 @@ QString nameOf(const std::optional<DetectedIpod> &ipod, const QList<Model> &mode
 }
 
 // The drawing of a model that is known for sure, else the generic one.
+QString drawingIdOf(const QString &model)
+{
+    if (!model.isEmpty() && QFile::exists(QStringLiteral(":/models/%1.svg").arg(model)))
+        return model;
+    return QStringLiteral("generic");
+}
+
 QString drawingIdOf(const std::optional<DetectedIpod> &ipod)
 {
-    if (ipod && !ipod->model.isEmpty() &&
-        QFile::exists(QStringLiteral(":/models/%1.svg").arg(ipod->model))) {
-        return ipod->model;
-    }
-    return QStringLiteral("generic");
+    return drawingIdOf(ipod ? ipod->model : QString());
 }
 
 } // namespace
@@ -196,9 +200,22 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     top->setSpacing(20);
     content->addLayout(top);
 
+    // The drawing, and under it the choice of its colour when the colour is not known.
+    auto *drawingColumn = new QVBoxLayout;
+    drawingColumn->setSpacing(8);
+    top->addLayout(drawingColumn);
     drawing_ = new QLabel(this);
     drawing_->setObjectName(QStringLiteral("drawing"));
-    top->addWidget(drawing_, 0, Qt::AlignTop);
+    drawingColumn->addWidget(drawing_, 0, Qt::AlignTop | Qt::AlignLeft);
+    colourRow_ = new QWidget(this);
+    colourRow_->setObjectName(QStringLiteral("colourRow"));
+    colourGrid_ = new QGridLayout(colourRow_);
+    colourGrid_->setContentsMargins(0, 0, 0, 0);
+    colourGrid_->setSpacing(8);
+    colourRow_->hide();
+    drawingColumn->addWidget(colourRow_, 0, Qt::AlignTop | Qt::AlignLeft);
+    drawingColumn->addStretch(1);
+    top->setAlignment(drawingColumn, Qt::AlignTop);
 
     auto *text = new QVBoxLayout;
     text->setSpacing(4);
@@ -249,16 +266,25 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     healthLine_->hide();
     text->addWidget(healthLine_);
 
-    spaceBar_ = new QProgressBar(this);
-    spaceBar_->setObjectName(QStringLiteral("spaceBar"));
-    spaceBar_->setRange(0, 1000);
-    spaceBar_->setTextVisible(false);
-    spaceBar_->setFixedHeight(kBarHeight);
+    // Section 4, Details: the capacity and the serial number, which the user can copy.
+    details_ = new QLabel(this);
+    details_->setObjectName(QStringLiteral("ipodDetails"));
+    details_->setProperty("role", QStringLiteral("secondary"));
+    details_->setFont(fontFor(TextStyle::Secondary));
+    details_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    text->addWidget(details_);
+
+    spaceBar_ = new SpaceBar(this);
+    meter_ = new SpaceMeter(this);
+    connect(meter_, &SpaceMeter::finished, this, [this](const device::SpaceUsage &usage) {
+        usage_ = usage;
+        showSpace();
+    });
     busyBar_ = new QProgressBar(this);
     busyBar_->setObjectName(QStringLiteral("busyBar"));
     busyBar_->setRange(0, 0);
     busyBar_->setTextVisible(false);
-    busyBar_->setFixedHeight(kBarHeight);
+    busyBar_->setFixedHeight(6);
     spaceLabel_ = new QLabel(this);
     spaceLabel_->setObjectName(QStringLiteral("spaceLabel"));
     spaceLabel_->setProperty("role", QStringLiteral("secondary"));
@@ -269,12 +295,46 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     text->addWidget(busyBar_);
     text->addSpacing(2);
     text->addWidget(spaceLabel_);
+
+    // The legend: one entry per part, a dot of 8 px in the colour of the part, then the text.
+    legendBox_ = new QWidget(this);
+    legendBox_->setObjectName(QStringLiteral("spaceLegend"));
+    auto *legendGrid = new QGridLayout(legendBox_);
+    legendGrid->setContentsMargins(0, 0, 0, 0);
+    legendGrid->setHorizontalSpacing(16);
+    legendGrid->setVerticalSpacing(2);
+    static const char *const kLegendNames[] = {"legendMusic", "legendPhotos", "legendOther",
+                                               "legendFree"};
+    static const char *const kLegendRoles[] = {"dot-accent", "dot-photos", "dot-other",
+                                               "dot-track"};
+    for (int i = 0; i < 4; ++i) {
+        auto *entry = new QWidget(legendBox_);
+        auto *row = new QHBoxLayout(entry);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(6);
+        auto *dot = new QFrame(entry);
+        dot->setAttribute(Qt::WA_StyledBackground);
+        dot->setFixedSize(8, 8);
+        dot->setProperty("role", QString::fromLatin1(kLegendRoles[i]));
+        row->addWidget(dot, 0, Qt::AlignVCenter);
+        auto *label = new QLabel(entry);
+        label->setObjectName(QString::fromLatin1(kLegendNames[i]));
+        label->setProperty("role", QStringLiteral("secondary"));
+        label->setFont(fontFor(TextStyle::Secondary));
+        row->addWidget(label);
+        row->addStretch(1);
+        legendGrid->addWidget(entry, i / 2, i % 2);
+        legend_.append(label);
+        legendEntries_.append(entry);
+    }
+    legendGrid->setColumnStretch(0, 1);
+    legendGrid->setColumnStretch(1, 1);
+    text->addWidget(legendBox_);
     text->addStretch(1);
 
     auto *buttons = new QHBoxLayout;
     buttons->setSpacing(8);
     buttons->addStretch(1);
-    // Created in the order of the Tab key: Eject, Boot logo, Open, then Health.
     eject_ = new QPushButton(htr("Eject"), this);
     eject_->setObjectName(QStringLiteral("ejectButton"));
     eject_->setProperty("role", QStringLiteral("secondary"));
@@ -313,10 +373,12 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     wizard_->setProperty("role", QStringLiteral("primary"));
     wizard_->setFont(fontFor(TextStyle::Button));
     wizard_->hide();
+    // Section 6, the order of every button (D80): Eject, Health, Show files, Uninstall, Sync,
+    // then Install, Update or Resume. The boot logo button comes before Show files.
     buttons->addWidget(eject_);
+    buttons->addWidget(health_);
     buttons->addWidget(bootLogo_);
     buttons->addWidget(open_);
-    buttons->addWidget(health_);
     buttons->addWidget(uninstall_);
     buttons->addWidget(sync_);
     buttons->addWidget(wizard_);
@@ -381,17 +443,46 @@ void IpodCard::setEntry(const ScreenEntry &entry, const QList<Model> &models, Ho
     const VolumeInfo *volume = entry.ipod && entry.ipod->volume ? &*entry.ipod->volume : nullptr;
     const bool spaceKnown =
         !offline && volume && !volume->mountPoint.isEmpty() && volume->totalBytes > 0;
+    // Details line (section 4, item 4): capacity when the volume is known, and the serial.
+    {
+        const bool capacity = spaceKnown;
+        const QString serialText = entry.ipod && !entry.ipod->serial.isEmpty()
+                                       ? htr("serial %1").arg(entry.ipod->serial)
+                                       : QString();
+        const QString capacityText =
+            capacity ? htr("%1 GB").arg(gigabytes(volume->totalBytes)) : QString();
+        QString details;
+        if (capacity && !serialText.isEmpty())
+            details = htr("%1, serial %2").arg(capacityText, entry.ipod->serial);
+        else
+            details = capacity ? capacityText : serialText;
+        details_->setText(details);
+        details_->setVisible(!details.isEmpty());
+    }
+    // The space by type (section 4.3): walked in the background when the card reaches `ready`.
+    const QString mountPoint = spaceKnown ? volume->mountPoint : QString();
+    if (mountPoint != mountPoint_ || !spaceKnown) {
+        meter_->cancel();
+        usage_.reset();
+        walkedReady_ = false;
+    }
+    mountPoint_ = mountPoint;
+    spaceKnown_ = spaceKnown;
+    total_ = spaceKnown ? volume->totalBytes : 0;
+    free_ = spaceKnown ? std::clamp<qint64>(volume->freeBytes, 0, total_) : 0;
+    firmwareFolders_ = firmwareFolders(models);
     if (spaceKnown) {
-        const qint64 total = volume->totalBytes;
-        const qint64 free = std::clamp<qint64>(volume->freeBytes, 0, total);
-        const qint64 used = total - free;
-        spaceBar_->setValue(static_cast<int>(used * 1000 / total));
-        spaceLabel_->setText(htr("%1 GB used of %2 GB, %3 GB free")
-                                 .arg(gigabytes(used), gigabytes(total), gigabytes(free)));
+        if (usage_ && usage_->total != total_)
+            usage_.reset();
+        if (kind == ScreenKind::Ready && !walkedReady_)
+            startWalk();
+        walkedReady_ = kind == ScreenKind::Ready;
     }
     spaceBar_->setVisible(spaceKnown && !busy);
     busyBar_->setVisible(busy);
     spaceLabel_->setVisible(spaceKnown);
+    legendBox_->setVisible(spaceKnown && !busy);
+    showSpace();
 
     // The banner (section 4.1).
     const bool banner = kind == ScreenKind::Done || kind == ScreenKind::Failed;
@@ -452,7 +543,114 @@ void IpodCard::setEntry(const ScreenEntry &entry, const QList<Model> &models, Ho
 
     drawingId_ = drawingIdOf(entry.ipod);
     drawing_->setProperty("drawingId", drawingId_);
+    models_ = models;
+    // Section 4.2: the generic drawing is never recoloured and has no choice.
+    const QString modelId = drawingId_ == QLatin1String("generic") ? QString() : drawingId_;
+    const QString serial = entry.ipod ? entry.ipod->serial : QString();
+    if (modelId != modelId_ || serial != serial_) {
+        // Another iPod on this card: a choice that was only in memory goes away.
+        choice_.clear();
+        modelId_ = modelId;
+        serial_ = serial;
+    }
+    if (!serial_.isEmpty()) {
+        QSettings settings;
+        choice_ = savedColourChoice(settings, serial_);
+    }
+    applyColour();
+}
+
+// Section 4.3: the bar, the label and the legend. Two parts while the walk runs (and no result
+// is kept), four parts when it ended.
+void IpodCard::showSpace()
+{
+    if (!spaceKnown_)
+        return;
+    const qint64 used = total_ - free_;
+    spaceLabel_->setText(htr("%1 GB used of %2 GB").arg(gigabytes(used), gigabytes(total_)));
+    if (usage_) {
+        spaceBar_->setUsage(*usage_);
+        legend_.at(0)->setText(htr("Music %1 GB").arg(gigabytes(usage_->music)));
+        legend_.at(1)->setText(htr("Photos %1 GB").arg(gigabytes(usage_->photos)));
+        legend_.at(2)->setText(htr("Other %1 GB").arg(gigabytes(usage_->other)));
+        legend_.at(3)->setText(htr("Free %1 GB").arg(gigabytes(usage_->free)));
+    } else {
+        spaceBar_->setSimple(used, total_);
+        legend_.at(0)->setText(htr("Used %1 GB").arg(gigabytes(used)));
+        legend_.at(3)->setText(htr("Free %1 GB").arg(gigabytes(free_)));
+    }
+    legendEntries_.at(1)->setVisible(usage_.has_value());
+    legendEntries_.at(2)->setVisible(usage_.has_value());
+}
+
+void IpodCard::startWalk()
+{
+    if (!spaceKnown_ || mountPoint_.isEmpty())
+        return;
+    meter_->start(mountPoint_, total_, free_, firmwareFolders_);
+}
+
+void IpodCard::refreshSpace()
+{
+    if (!spaceKnown_)
+        return;
+    startWalk();
+    showSpace();
+}
+
+void IpodCard::applyColour()
+{
+    colour_ = tacetos::drawingColour(models_, modelId_, serial_, choice_);
+    drawing_->setProperty("colourKey", colour_.colour.key);
+    buildColourDots();
+    for (ColourDot *dot : std::as_const(dots_))
+        dot->setCurrent(colour_.source == ColourSource::Choice &&
+                        dot->colourKey() == colour_.colour.key);
+    colourRow_->setVisible(colour_.showChoices());
     drawModel();
+}
+
+void IpodCard::buildColourDots()
+{
+    // The circles only change with the model.
+    // A model of one colour, or of none, has nothing to choose from.
+    const QList<device::ModelColour> choices =
+        colour_.choices.size() > 1 ? colour_.choices : QList<device::ModelColour>();
+    if (dotsModel_ == modelId_ && dots_.size() == choices.size())
+        return;
+    for (ColourDot *dot : std::as_const(dots_)) {
+        colourGrid_->removeWidget(dot);
+        dot->deleteLater();
+    }
+    dots_.clear();
+    dotsModel_ = modelId_;
+    for (const device::ModelColour &colour : choices) {
+        auto *dot = new ColourDot(colour, colourRow_);
+        connect(dot, &QAbstractButton::clicked, this,
+                [this, key = colour.key] { chooseColour(key); });
+        dots_.append(dot);
+    }
+    // Rows wrap at the width of the drawing, at least 112 px (16 px circles, 8 px apart).
+    int columns = qMax(1, (kDrawingHeight + 8) / 24);
+    const QSvgRenderer renderer(QStringLiteral(":/models/%1.svg").arg(drawingIdOf(modelId_)));
+    if (renderer.isValid() && renderer.viewBoxF().height() > 0) {
+        const int width =
+            qRound(kDrawingHeight * renderer.viewBoxF().width() / renderer.viewBoxF().height());
+        columns = qMax(columns, (width + 8) / 24);
+    }
+    for (int i = 0; i < dots_.size(); ++i)
+        colourGrid_->addWidget(dots_.at(i), i / columns, i % columns);
+    colourRow_->setMinimumWidth(qMax(0, qMin(int(dots_.size()), columns) * 24 - 8));
+}
+
+void IpodCard::chooseColour(const QString &key)
+{
+    // A click on the colour in use gives it up.
+    const bool inUse = colour_.source == ColourSource::Choice && colour_.colour.key == key;
+    choice_ = inUse ? QString() : key;
+    QSettings settings;
+    saveColourChoice(settings, serial_, choice_);
+    applyColour();
 }
 
 void IpodCard::setUpdate(const QString &version)
@@ -562,10 +760,14 @@ void IpodCard::updateWizardButtons()
 
 void IpodCard::setSyncState(bool windowOpen, bool otherSyncing)
 {
+    // Section 4.3: the end of a sync is the end of a write on the volume.
+    const bool ended = syncWindowOpen_ && !windowOpen;
     syncWindowOpen_ = windowOpen;
     otherSyncing_ = otherSyncing;
     updateWizardButtons();
     updateButtonNames();
+    if (ended)
+        refreshSpace();
 }
 
 void IpodCard::setNameInButtons(bool on)
@@ -591,20 +793,20 @@ void IpodCard::updateButtonNames()
 
 void IpodCard::drawModel()
 {
-    QSvgRenderer renderer(QStringLiteral(":/models/%1.svg").arg(drawingId_));
+    QFile file(QStringLiteral(":/models/%1.svg").arg(drawingId_));
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    const QString svg = QString::fromUtf8(file.readAll());
+    const QSvgRenderer renderer(svg.toUtf8());
     if (!renderer.isValid())
         return;
-    const qreal ratio = devicePixelRatioF();
     const QSizeF view = renderer.viewBoxF().size();
     const int width =
         view.height() > 0 ? qRound(kDrawingHeight * view.width() / view.height()) : kDrawingHeight;
-    QPixmap pixmap(QSize(width, kDrawingHeight) * ratio);
-    pixmap.setDevicePixelRatio(ratio);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    renderer.render(&painter, QRectF(0, 0, width, kDrawingHeight));
-    painter.end();
-    drawing_->setPixmap(pixmap);
+    // The zones take the colour of this iPod, when it is known (section 4.2).
+    const QImage image = renderDrawing(svg, colour_.colour.face, colour_.colour.wheel,
+                                       QSize(width, kDrawingHeight), devicePixelRatioF());
+    drawing_->setPixmap(QPixmap::fromImage(image));
     drawing_->setFixedSize(width, kDrawingHeight);
 }
 

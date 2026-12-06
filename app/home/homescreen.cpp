@@ -98,6 +98,11 @@ HomeScreen::HomeScreen(QWidget *parent) : QWidget(parent)
     headerLayout->addWidget(refresh_);
     root->addWidget(header);
     connect(refresh_, &QPushButton::clicked, this, &HomeScreen::refreshRequested);
+    // Section 4.3: Refresh walks the volumes again.
+    connect(refresh_, &QPushButton::clicked, this, [this] {
+        for (IpodCard *card : std::as_const(cards_))
+            card->refreshSpace();
+    });
 
     pages_ = new QStackedWidget(this);
     pages_->setObjectName(QStringLiteral("body"));
@@ -261,10 +266,12 @@ void HomeScreen::updateTabOrder()
     QWidget *previous = refresh_;
     for (IpodCard *card : std::as_const(cards_)) {
         setTabOrder(previous, card->ejectButton());
-        setTabOrder(card->ejectButton(), card->openButton());
-        setTabOrder(card->openButton(), card->healthButton());
-        setTabOrder(card->healthButton(), card->uninstallButton());
-        setTabOrder(card->uninstallButton(), card->wizardButton());
+        setTabOrder(card->ejectButton(), card->healthButton());
+        setTabOrder(card->healthButton(), card->bootLogoButton());
+        setTabOrder(card->bootLogoButton(), card->openButton());
+        setTabOrder(card->openButton(), card->uninstallButton());
+        setTabOrder(card->uninstallButton(), card->syncButton());
+        setTabOrder(card->syncButton(), card->wizardButton());
         previous = card->wizardButton();
     }
 }

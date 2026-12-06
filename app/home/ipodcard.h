@@ -3,14 +3,17 @@
 
 #pragma once
 
+#include "home/drawingcolour.h"
 #include "home/healthwindow.h"
 #include "home/homeaction.h"
+#include "home/spacebar.h"
 #include "messages.h"
 #include "screenstate.h"
 
 #include <QFrame>
 #include <QList>
 
+class QGridLayout;
 class QLabel;
 class QProgressBar;
 class QPushButton;
@@ -57,8 +60,22 @@ public:
     QPushButton *openButton() const { return open_; }
     QPushButton *bootLogoButton() const { return bootLogo_; }
     QPushButton *healthButton() const { return health_; }
+    // Section 4.2: the colour of the drawing and the row of circles that chooses it.
+    const DrawingColour &drawingColour() const { return colour_; }
+    QWidget *colourRow() const { return colourRow_; }
+    QList<ColourDot *> colourDots() const { return dots_; }
+    QLabel *drawingLabel() const { return drawing_; }
     QLabel *updateLabel() const { return update_; }
     QLabel *healthLabel() const { return healthLine_; }
+    // Section 4: the line "capacity, serial number", the space bar and its legend.
+    QLabel *detailsLabel() const { return details_; }
+    SpaceBar *spaceBar() const { return spaceBar_; }
+    SpaceMeter *spaceMeter() const { return meter_; }
+    QList<QLabel *> legendLabels() const { return legend_; }
+
+    // Section 4.3: walks the volume again (Refresh, the end of a write). Nothing when the volume
+    // is not mounted.
+    void refreshSpace();
 
 signals:
     void actionRequested(tacetos::HomeAction action);
@@ -68,8 +85,13 @@ protected:
 
 private:
     void drawModel();
+    void applyColour();
+    void buildColourDots();
+    void chooseColour(const QString &key);
     void updateButtonNames();
     void updateWizardButtons();
+    void startWalk();
+    void showSpace();
 
     QString portPath_;
     QString name_;
@@ -79,13 +101,36 @@ private:
     HomeAction openAction_ = HomeAction::Open;
 
     QLabel *drawing_;
+    QWidget *colourRow_;
+    QGridLayout *colourGrid_;
+    QList<ColourDot *> dots_;
+    QList<device::Model> models_;
+    DrawingColour colour_;
+    // The model and serial of the drawing, and the choice kept for them (section 4.2).
+    QString modelId_;
+    QString serial_;
+    QString choice_;
+    QString dotsModel_;
     QLabel *nameLabel_;
     QFrame *dot_;
     QLabel *state_;
     QLabel *firmware_;
     QLabel *update_;
     QLabel *healthLine_;
-    QProgressBar *spaceBar_;
+    SpaceBar *spaceBar_;
+    QLabel *details_;
+    QWidget *legendBox_;
+    QList<QLabel *> legend_;
+    QList<QWidget *> legendEntries_;
+    SpaceMeter *meter_;
+    // The volume of the last entry that had a known size, and what the walk found for it.
+    QString mountPoint_;
+    qint64 total_ = 0;
+    qint64 free_ = 0;
+    QStringList firmwareFolders_;
+    bool spaceKnown_ = false;
+    bool walkedReady_ = false;
+    std::optional<device::SpaceUsage> usage_;
     QProgressBar *busyBar_;
     QLabel *spaceLabel_;
     QFrame *banner_;
