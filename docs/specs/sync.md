@@ -62,7 +62,7 @@ The same walk in the four area folders of the volume, with no name left out: hid
 
 - **Conversion (P7.7).** The plan is made from a list of **sources**: for each file, the relative path it gets on the iPod, its size, its time, and the path of the file to read. Before P7.7 the list is the library side as it is. P7.7 changes only how the list is built (a file the firmware cannot read, or a lossless file with "save space" on, comes from the cache of converted copies, with an `.mp3` name). A converted copy keeps the time of its original, so the rule of section 4.2 works on it; when the size of the copy is not known yet, the times alone decide (section 17.4).
 - **Playlists (P7.5).** The files of `Playlists/` in the library are not sent as they are: the app builds one iPod playlist per playlist of the library from the paths of this list of sources, stages it in the data folder and adds it to the list as a source (`playlists.md` section 7). The library side keeps only the folder `Playlists`.
-- **Database (P7.8).** After the copies of a run that ended `done` or `done-with-errors`, a step `database` runs (its spec says what it writes). Until P7.8 the step does nothing. Its space is part of `SYNC_SPACE_MARGIN` (section 5) until its spec gives its own number.
+- **Database (P7.8).** After the copies of a run that ended `done` or `done-with-errors`, a step `database` writes the music database in the firmware folder (`music-database.md` section 11). A plan with nothing else to do still compares the database with the iPod and, when it differs, holds one item **database** and is not up to date (`music-database.md` section 11.1). The step checks its own space (`music-database.md` section 11.3).
 
 ## 4. The differences
 

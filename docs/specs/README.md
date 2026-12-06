@@ -15,6 +15,7 @@ Precise rules the code must follow (library sorting, install flow...), written b
 - [library-screens.md](library-screens.md): the library in the main window: the sidebar, the list with its search and filters, the cover art, the tag editor, the files left to sort and their place in one click, the editor of the rules
 - [sync.md](sync.md): the copy of the library to an iPod: which iPod, the differences, the free space, the copy, the mirror and its preview, the eject, the window and the button of the card, the conversion of what the firmware cannot read and the "save space" option
 - [playlists.md](playlists.md): the playlists of the library: the format the firmware reads, reading and writing them, finding their tracks, the import, the smart playlists and their rules, the playlist folders, a playlist that follows a folder, what the sync sends, the screens
+- [music-database.md](music-database.md): the database of the firmware's Artists, Albums and Genres menus, built by the app: its files and bytes, the values of a track, the statistics kept from the iPod, how the sync writes it, the reference tool and the same-bytes test
 - [theme-format.md](theme-format.md): how a theme is written
 - [firmware-branding.md](firmware-branding.md): where the firmware base shows its name or logo and how each place is fixed, the plugins kept, the firmware folder of the Classic
 - [update-channel.md](update-channel.md): the releases, the index of the packages, the address of the channel, the versions, the download and the update of the firmware from the home screen
