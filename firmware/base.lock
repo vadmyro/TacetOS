@@ -79,6 +79,17 @@ REF_DFU_HEADER_VAR=s5l8702hdr
 REF_DFU_SIGNATURE_FIELD=info_sign
 REF_DFU_CERTIFICATE_VAR=s5l8702pwnage
 
+# The database reference tool (built by tests/reference/build-reference-tools.sh,
+# docs/specs/music-database.md section 15): the folders of the sources its build
+# needs, its target and build type, the program the build makes, and the name of the
+# folder it writes into (the default firmware folder of the base), relative to the folder
+# it runs in.
+REF_DATABASE_FETCH_DIRS="apps firmware lib tools uisimulator"
+REF_DATABASE_TARGET=ipod6g
+REF_DATABASE_BUILD_TYPE=D
+REF_DATABASE_OUTPUT=database.ipod6g
+REF_DATABASE_FOLDER=.rockbox
+
 # Branding (docs/specs/firmware-branding.md). Every spelling of the base's name that
 # can be seen, as extended regular expressions, one per line. Latin ones are matched
 # without regard to case.

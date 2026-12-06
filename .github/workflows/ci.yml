@@ -91,15 +91,17 @@ jobs:
           echo "TACETOS_REFERENCE_LOOP=1" >> "$GITHUB_ENV"
           echo "TACETOS_DFU_PARTS_DIR=$RUNNER_TEMP/dfu-parts" >> "$GITHUB_ENV"
 
-      - name: Cache the reference partition tool
+      - name: Cache the reference tools
         if: runner.os == 'Linux'
         id: reference-cache
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/reference-tools/partition-tool
+          path: |
+            ${{ runner.temp }}/reference-tools/partition-tool
+            ${{ runner.temp }}/reference-tools/database-tool
           key: reference-tools-${{ hashFiles('firmware/base.lock', 'tests/reference/build-reference-tools.sh') }}
 
-      - name: Build the reference partition tool
+      - name: Build the reference tools
         if: runner.os == 'Linux' && steps.reference-cache.outputs.cache-hit != 'true'
         # Called through bash: the scripts are not stored as executable in the repository.
         run: bash tests/reference/build-reference-tools.sh

@@ -2,16 +2,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 vadmyro
 #
-# Builds the reference partition tool that the comparison tests run beside our
-# own code. Nothing of it is stored in this repository: the sources are read at
-# the commit pinned in firmware/base.lock, and the result goes outside the tree.
+# Builds the reference tools that the comparison tests run beside our own code:
+# the partition tool and the database tool. Nothing of it is stored in this
+# repository: the sources are read at the commit pinned in firmware/base.lock,
+# and the result goes outside the tree.
 #
 # Usage: build-reference-tools.sh [--sources DIR] [--out DIR]
-#   --sources DIR  a checkout of the base sources (local use). Without it the two
-#                  tool directories are fetched at the pinned commit (CI),
-#                  as a sparse checkout of those two directories only.
+#   --sources DIR  a checkout of the base sources (local use). Without it the
+#                  directories the tools need are fetched at the pinned commit
+#                  (CI), as one sparse checkout of those directories only.
 #   --out DIR      where the tool is built (default: $TACETOS_REFERENCE_TOOLS_DIR,
-#                  else ~/.cache/tacetos/reference-tools). The tool is DIR/partition-tool.
+#                  else ~/.cache/tacetos/reference-tools). The tools are
+#                  DIR/partition-tool and DIR/database-tool (the second one is
+#                  built on Linux only, in DIR/database-build).
 #
 # Then configure CMake with -DTACETOS_REFERENCE_TOOLS_DIR=DIR.
 set -euo pipefail
@@ -44,12 +47,16 @@ esac
 
 if [ -z "$sources" ]; then
     sources="$out/sources"
-    echo "== fetching $REF_PARTITION_TOOL_DIR and $REF_DFU_TOOL_DIR at $BASE_COMMIT"
+    echo "== fetching $REF_PARTITION_TOOL_DIR, $REF_DFU_TOOL_DIR and $REF_DATABASE_FETCH_DIRS at $BASE_COMMIT"
     rm -rf "$sources"
     mkdir -p "$sources"
     git -C "$sources" init -q
     git -C "$sources" remote add origin "$BASE_URL"
-    git -C "$sources" sparse-checkout set --no-cone "/$REF_PARTITION_TOOL_DIR/" "/$REF_DFU_TOOL_DIR/"
+    patterns=("/$REF_PARTITION_TOOL_DIR/" "/$REF_DFU_TOOL_DIR/")
+    for d in $REF_DATABASE_FETCH_DIRS; do
+        patterns+=("/$d/")
+    done
+    git -C "$sources" sparse-checkout set --no-cone "${patterns[@]}"
     git -C "$sources" fetch -q --depth 1 --filter=blob:none origin "$BASE_COMMIT"
     git -C "$sources" checkout -q --detach FETCH_HEAD
     actual="$(git -C "$sources" rev-parse HEAD)"
@@ -81,3 +88,52 @@ done
 echo "== building the partition tool in $out"
 "$cc" "${flags[@]}" -I"$tool_src" -o "$out/partition-tool" "${files[@]}" "${libs[@]}"
 echo "== ready: $out/partition-tool"
+
+# The database tool: the build type of the base that makes a program for the computer.
+# Only on Linux, as the partition tool is the only one built elsewhere.
+if [ "$(uname -s)" != "Linux" ]; then
+    echo "== the database tool is built on Linux only: skipped"
+    exit 0
+fi
+
+build="$out/database-build"
+echo "== building the database tool in $build"
+rm -rf "$build"
+mkdir -p "$build/bin"
+# The configure script asks for sdl2-config for this build type, though the tool never
+# uses SDL: a stub that gives a version keeps the SDL packages out of the way.
+cat > "$build/bin/sdl2-config" <<'STUB'
+#!/bin/sh
+case "$1" in
+    --version) echo 2.0.0 ;;
+esac
+exit 0
+STUB
+chmod +x "$build/bin/sdl2-config"
+
+(
+    cd "$build"
+    export PATH="$build/bin:$PATH"
+    "$sources/$CONFIGURE_SCRIPT" --target="$REF_DATABASE_TARGET" --type="$REF_DATABASE_BUILD_TYPE" >"$build/configure.log" 2>&1 \
+        || { tail -n 30 "$build/configure.log" >&2; echo "build-reference-tools.sh: configure failed" >&2; exit 1; }
+    make -j"$(nproc)" >"$build/make.log" 2>&1 \
+        || { tail -n 30 "$build/make.log" >&2; echo "build-reference-tools.sh: make failed" >&2; exit 1; }
+)
+
+if [ ! -f "$build/$REF_DATABASE_OUTPUT" ]; then
+    echo "build-reference-tools.sh: the build did not make $REF_DATABASE_OUTPUT" >&2
+    exit 1
+fi
+cp "$build/$REF_DATABASE_OUTPUT" "$out/database-tool"
+chmod +x "$out/database-tool"
+
+# It must run on an empty folder, with its output folder present, and end with 0.
+trial="$(mktemp -d "${TMPDIR:-/tmp}/database-tool-trial.XXXXXX")"
+mkdir -p "$trial/$REF_DATABASE_FOLDER"
+if ! (cd "$trial" && TZ=UTC "$out/database-tool" >/dev/null 2>&1); then
+    rm -rf "$trial"
+    echo "build-reference-tools.sh: the database tool does not run on an empty folder" >&2
+    exit 1
+fi
+rm -rf "$trial"
+echo "== ready: $out/database-tool"
