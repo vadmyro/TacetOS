@@ -181,3 +181,17 @@ target_link_libraries(tst_playlistscreens PRIVATE tacetos_ui Qt6::Test)
 
 add_test(NAME tst_playlistscreens COMMAND tst_playlistscreens)
 set_tests_properties(tst_playlistscreens PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The screens of the import (docs/specs/import.md section 21): the drop, the summary, Rules.
+qt_add_executable(tst_importscreens tst_importscreens.cpp)
+target_link_libraries(tst_importscreens PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_importscreens COMMAND tst_importscreens)
+set_tests_properties(tst_importscreens PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The To find page (docs/specs/import.md section 21).
+qt_add_executable(tst_findscreens tst_findscreens.cpp)
+target_link_libraries(tst_findscreens PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_findscreens COMMAND tst_findscreens)
+set_tests_properties(tst_findscreens PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
