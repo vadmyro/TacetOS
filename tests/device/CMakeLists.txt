@@ -139,3 +139,9 @@ target_include_directories(tst_watch_format PRIVATE ${PROJECT_SOURCE_DIR}/tools/
 target_link_libraries(tst_watch_format PRIVATE tacet_device Qt6::Test)
 
 add_test(NAME tst_watch_format COMMAND tst_watch_format)
+
+# The space of a volume by type (docs/specs/home-screen.md section 4.3), on folders made by the test.
+qt_add_executable(tst_device_space tst_device_space.cpp)
+target_link_libraries(tst_device_space PRIVATE tacet_device Qt6::Test)
+
+add_test(NAME tst_device_space COMMAND tst_device_space)

@@ -43,6 +43,14 @@ private slots:
 
     void firmwareFolders();
 
+    void coloursAreRead();
+    void colourErrors_data();
+    void colourErrors();
+    void serialEndingTellsTheColour();
+    void serialEndingEdgeCases();
+    void serialEndingIsUniqueInTheFile();
+    void unconfirmedEndingLosesToConfirmed();
+
     void classicNormal();
     void classicDfu();
     void miniHasTwoCandidates();
@@ -173,6 +181,157 @@ void TestDeviceModels::modelListErrors()
     QFETCH(QString, expected);
     const ModelList list = modelsFromDocument(parseTomlText(text));
     QVERIFY2(list.error.startsWith(expected), qPrintable(list.error));
+}
+
+void TestDeviceModels::coloursAreRead()
+{
+    int total = 0;
+    for (const Model &m : m_models) {
+        QVERIFY2(!m.colours.isEmpty(), qPrintable(m.id));
+        for (const ModelColour &c : m.colours) {
+            QVERIFY2(!c.name.isEmpty() && !c.serialSuffixes.isEmpty(), qPrintable(m.id));
+            QVERIFY2(!c.appleModels.isEmpty(), qPrintable(m.id));
+            ++total;
+        }
+    }
+    QVERIFY(total >= 25);
+
+    // The Classic was sold in two colours, the Video in three.
+    QCOMPARE(m_models.first().colours.size(), 2);
+    for (const Model &m : m_models) {
+        if (m.id != QLatin1String("ipod-video"))
+            continue;
+        QStringList keys;
+        for (const ModelColour &c : m.colours)
+            keys << c.key;
+        QCOMPARE(keys, (QStringList{QStringLiteral("black"), QStringLiteral("u2"),
+                                    QStringLiteral("white")}));
+        // The U2 edition has a black front and a red wheel.
+        for (const ModelColour &c : m.colours) {
+            if (c.key == QLatin1String("u2")) {
+                QCOMPARE(c.face, QStringLiteral("#1c1c1e"));
+                QCOMPARE(c.wheel, QStringLiteral("#c8102e"));
+            }
+        }
+    }
+}
+
+void TestDeviceModels::colourErrors_data()
+{
+    QTest::addColumn<QByteArray>("text");
+    QTest::addColumn<QString>("expected");
+
+    const QByteArray head("[[model]]\nid = \"a\"\n[model.colour.blue]\n");
+    const QByteArray good("name = \"Blue\"\nface = \"#112233\"\nwheel = \"#445566\"\n");
+    QTest::newRow("no name") << head + "face = \"#112233\"\nwheel = \"#445566\"\n"
+                             << QStringLiteral("a colour blue: bad name, face or wheel");
+    QTest::newRow("face without hash")
+        << head + "name = \"Blue\"\nface = \"112233\"\nwheel = \"#445566\"\n"
+        << QStringLiteral("a colour blue: bad name, face or wheel");
+    QTest::newRow("upper case wheel")
+        << head + "name = \"Blue\"\nface = \"#112233\"\nwheel = \"#44556A\"\n"
+        << QStringLiteral("a colour blue: bad name, face or wheel");
+    QTest::newRow("short model number")
+        << head + good + "apple_models = [\"A12\"]\n"
+        << QStringLiteral("a colour blue apple_models: bad value 'A12'");
+    QTest::newRow("long serial ending")
+        << head + good + "serial_suffixes = [\"ABCD\"]\n"
+        << QStringLiteral("a colour blue serial_suffixes: bad value 'ABCD'");
+    QTest::newRow("bad unconfirmed ending")
+        << head + good + "serial_suffixes_unconfirmed = [\"a-b\"]\n"
+        << QStringLiteral("a colour blue serial_suffixes_unconfirmed: bad value 'a-b'");
+}
+
+void TestDeviceModels::colourErrors()
+{
+    QFETCH(QByteArray, text);
+    QFETCH(QString, expected);
+    const ModelList list = modelsFromDocument(parseTomlText(text));
+    QVERIFY2(list.error.startsWith(expected), qPrintable(list.error));
+}
+
+// Endings read in the files of other projects, one per model.
+void TestDeviceModels::serialEndingTellsTheColour()
+{
+    struct Row
+    {
+        const char *serial;
+        const char *model;
+        const char *colour;
+    };
+    const Row rows[] = {
+        {"5U8280FNYXX", "", ""}, // a nano 3G: not one of the ten models
+        {"8Q8123XYY5N", "classic-6g", "silver"},
+        {"8Q8123XYYMV", "classic-6g", "black"},
+        {"ABC1234VQK", "nano-2g", "pink"},
+    };
+    const Row none = rows[0];
+    QVERIFY(!colourFromSerial(m_models, QString::fromLatin1(none.serial)).isValid());
+    for (size_t i = 1; i < sizeof(rows) / sizeof(rows[0]); ++i) {
+        const ColourMatch match = colourFromSerial(m_models, QString::fromLatin1(rows[i].serial));
+        QCOMPARE(match.modelId, QString::fromLatin1(rows[i].model));
+        QCOMPARE(match.colourKey, QString::fromLatin1(rows[i].colour));
+        QVERIFY(match.confirmed);
+    }
+
+    // Limited to one model, the same ending finds nothing in another one.
+    QVERIFY(colourFromSerial(m_models, QStringLiteral("8Q8123XYY5N"), QStringLiteral("classic-6g"))
+                .isValid());
+    QVERIFY(!colourFromSerial(m_models, QStringLiteral("8Q8123XYY5N"), QStringLiteral("nano-2g"))
+                 .isValid());
+}
+
+void TestDeviceModels::serialEndingEdgeCases()
+{
+    // Case and spaces around the serial are ignored.
+    QCOMPARE(colourFromSerial(m_models, QStringLiteral("  8q8123xyy5n \n")).colourKey,
+             QStringLiteral("silver"));
+    // Fewer than three characters, and an empty serial, give nothing.
+    QVERIFY(!colourFromSerial(m_models, QStringLiteral("5N")).isValid());
+    QVERIFY(!colourFromSerial(m_models, QString()).isValid());
+    // An ending that no model has.
+    QVERIFY(!colourFromSerial(m_models, QStringLiteral("000000000000")).isValid());
+}
+
+// An ending must tell one colour only, or the colour shown would depend on the
+// order of the file.
+void TestDeviceModels::serialEndingIsUniqueInTheFile()
+{
+    QMap<QString, QString> seen;
+    for (const Model &m : m_models) {
+        for (const ModelColour &c : m.colours) {
+            for (const QString &s : c.serialSuffixes + c.serialSuffixesUnconfirmed) {
+                const QString where = m.id + QLatin1Char('/') + c.key;
+                QVERIFY2(
+                    !seen.contains(s),
+                    qPrintable(QStringLiteral("%1 is in %2 and %3").arg(s, seen.value(s), where)));
+                seen.insert(s, where);
+            }
+        }
+    }
+    QVERIFY(seen.size() > 100);
+}
+
+void TestDeviceModels::unconfirmedEndingLosesToConfirmed()
+{
+    Model a;
+    a.id = QStringLiteral("a");
+    a.colours = {
+        ModelColour{QStringLiteral("red"), {}, {}, {}, {}, {}, {}, {QStringLiteral("XYZ")}}};
+    Model b;
+    b.id = QStringLiteral("b");
+    b.colours = {
+        ModelColour{QStringLiteral("blue"), {}, {}, {}, {}, {}, {QStringLiteral("XYZ")}, {}}};
+
+    // Alone, the unconfirmed ending still answers, and says so.
+    ColourMatch match = colourFromSerial({a}, QStringLiteral("123XYZ"));
+    QCOMPARE(match.colourKey, QStringLiteral("red"));
+    QVERIFY(!match.confirmed);
+    // Next to a confirmed one, the confirmed one wins even when it comes later.
+    match = colourFromSerial({a, b}, QStringLiteral("123XYZ"));
+    QCOMPARE(match.modelId, QStringLiteral("b"));
+    QCOMPARE(match.colourKey, QStringLiteral("blue"));
+    QVERIFY(match.confirmed);
 }
 
 // Only the Classic has its own folder (branding section 8.2); detection looks
