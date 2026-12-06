@@ -34,6 +34,8 @@ const QStringList kFactNames = {
     QStringLiteral("install_method"),
     QStringLiteral("bootloader_target"),
     QStringLiteral("variants"),
+    QStringLiteral("colours"),
+    QStringLiteral("serial_suffixes"),
 };
 
 QString modelId(const Table &model)
@@ -58,6 +60,7 @@ private slots:
     void storage();
     void install();
     void variants();
+    void colours();
     void factSources();
     void toVerifyEntries();
 
@@ -321,6 +324,114 @@ void TestModels::variants()
              classic.children.value(QStringLiteral("160gb-2009"))
                  .values.value(QStringLiteral("name"))
                  .toString());
+}
+
+void TestModels::colours()
+{
+    const Table &sources = m_doc.root.children.value(QStringLiteral("sources"));
+    static const QRegularExpression keyRe(QStringLiteral("^[a-z0-9]+(-[a-z0-9]+)*$"));
+    static const QRegularExpression hexRe(QStringLiteral("^#[0-9a-f]{6}$"));
+    static const QRegularExpression numberRe(QStringLiteral("^[0-9A-Z]{4}$"));
+    static const QRegularExpression suffixRe(QStringLiteral("^[0-9A-Z]{3}$"));
+    const QStringList colourFacts = {QStringLiteral("apple_models"),
+                                     QStringLiteral("serial_suffixes")};
+    const auto strings = [](const Table &t, const char *key) {
+        QStringList out;
+        for (const QVariant &v : t.values.value(QLatin1String(key)).toList())
+            out << v.toString();
+        return out;
+    };
+    // An ending, and a model number, tell one colour of one model only.
+    QSet<QString> seenEndings;
+    QSet<QString> seenNumbers;
+
+    forEachModel([&](const Table &m, const QString &id) {
+        const Table &all = m.children.value(QStringLiteral("colour"));
+        QVERIFY2(!all.children.isEmpty(), qPrintable(id + ": no colour"));
+
+        // The model numbers of the variants and of the colours are the same
+        // list: every variant number is in a colour, and every confirmed colour
+        // number is in a variant.
+        QSet<QString> colourNumbers;
+        QSet<QString> colourNumbersAll;
+        bool unconfirmedEnding = false;
+
+        for (auto it = all.children.cbegin(); it != all.children.cend(); ++it) {
+            const Table &c = it.value();
+            const QString tag = id + QLatin1Char('/') + it.key();
+            QVERIFY2(keyRe.match(it.key()).hasMatch(), qPrintable(tag));
+            QVERIFY2(!c.values.value(QStringLiteral("name")).toString().isEmpty(), qPrintable(tag));
+            QVERIFY2(hexRe.match(c.values.value(QStringLiteral("face")).toString()).hasMatch(),
+                     qPrintable(tag + ": bad face"));
+            QVERIFY2(hexRe.match(c.values.value(QStringLiteral("wheel")).toString()).hasMatch(),
+                     qPrintable(tag + ": bad wheel"));
+
+            const QStringList numbers = strings(c, "apple_models");
+            const QStringList numbersOne = strings(c, "apple_models_unconfirmed");
+            const QStringList endings = strings(c, "serial_suffixes");
+            const QStringList endingsOne = strings(c, "serial_suffixes_unconfirmed");
+            QVERIFY2(!numbers.isEmpty() && !endings.isEmpty(), qPrintable(tag));
+            for (const QString &n : numbers + numbersOne) {
+                QVERIFY2(numberRe.match(n).hasMatch(), qPrintable(tag + ": bad model number " + n));
+                QVERIFY2(!seenNumbers.contains(n), qPrintable(tag + ": model number twice: " + n));
+                seenNumbers.insert(n);
+                colourNumbersAll.insert(n);
+            }
+            for (const QString &n : numbers)
+                colourNumbers.insert(n);
+            for (const QString &s : endings + endingsOne) {
+                QVERIFY2(suffixRe.match(s).hasMatch(), qPrintable(tag + ": bad ending " + s));
+                QVERIFY2(!seenEndings.contains(s), qPrintable(tag + ": ending twice: " + s));
+                seenEndings.insert(s);
+            }
+            unconfirmedEnding = unconfirmedEnding || !endingsOne.isEmpty();
+
+            const QVariantList srcs = c.values.value(QStringLiteral("sources")).toList();
+            QVERIFY2(srcs.size() >= 2, qPrintable(tag + ": a colour needs two sources"));
+            for (const QVariant &s : srcs)
+                QVERIFY2(sources.children.contains(s.toString()), qPrintable(tag));
+
+            // What was found in one source only must be said.
+            const QStringList toVerify = strings(c, "to_verify");
+            for (const QString &t : toVerify)
+                QVERIFY2(colourFacts.contains(t), qPrintable(tag + ": unknown to_verify " + t));
+            QCOMPARE(toVerify.contains(QStringLiteral("apple_models")), !numbersOne.isEmpty());
+            QCOMPARE(toVerify.contains(QStringLiteral("serial_suffixes")), !endingsOne.isEmpty());
+        }
+
+        QSet<QString> variantNumbers;
+        for (const Table &var : m.children.value(QStringLiteral("variant")).children)
+            for (const QString &n : strings(var, "apple_models"))
+                variantNumbers.insert(n);
+        for (const QString &n : variantNumbers)
+            QVERIFY2(colourNumbersAll.contains(n),
+                     qPrintable(id + ": variant number in no colour: " + n));
+        for (const QString &n : colourNumbers)
+            QVERIFY2(variantNumbers.contains(n),
+                     qPrintable(id + ": confirmed colour number in no variant: " + n));
+
+        // The fact of the model says it when an ending is in one source only.
+        if (unconfirmedEnding)
+            QVERIFY2(
+                strings(m, "to_verify").contains(QStringLiteral("serial_suffixes")),
+                qPrintable(id + ": unconfirmed ending, but serial_suffixes is not in to_verify"));
+    });
+
+    // Cases the colour of the card relies on (home-screen.md, D71).
+    const auto colourKeys = [&](const char *id) {
+        return model(QLatin1String(id)).children.value(QStringLiteral("colour")).children.keys();
+    };
+    QCOMPARE(colourKeys("classic-6g"),
+             (QStringList{QStringLiteral("black"), QStringLiteral("silver")}));
+    QCOMPARE(colourKeys("mini-1g"),
+             (QStringList{QStringLiteral("blue"), QStringLiteral("gold"), QStringLiteral("green"),
+                          QStringLiteral("pink"), QStringLiteral("silver")}));
+    QCOMPARE(colourKeys("mini-2g"),
+             (QStringList{QStringLiteral("blue"), QStringLiteral("green"), QStringLiteral("pink"),
+                          QStringLiteral("silver")}));
+    // The ending that the two sources do not agree on is left out.
+    QVERIFY(!seenEndings.contains(QStringLiteral("V9V")));
+    QVERIFY(seenEndings.size() > 100);
 }
 
 void TestModels::factSources()
