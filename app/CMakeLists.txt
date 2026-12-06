@@ -45,6 +45,8 @@ qt_add_library(tacetos_ui STATIC
     playlists/ruleseditor.h
     home/bootlogodialog.cpp
     home/bootlogodialog.h
+    home/drawingcolour.cpp
+    home/drawingcolour.h
     home/healthwatcher.cpp
     home/healthwatcher.h
     home/healthwindow.cpp
@@ -54,6 +56,8 @@ qt_add_library(tacetos_ui STATIC
     home/homescreen.h
     home/ipodcard.cpp
     home/ipodcard.h
+    home/spacebar.cpp
+    home/spacebar.h
     home/updatewatcher.cpp
     home/updatewatcher.h
     sync/syncmanager.cpp
