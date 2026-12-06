@@ -23,7 +23,12 @@
 #include <memory>
 
 class QCloseEvent;
+class QDragEnterEvent;
+class QDragLeaveEvent;
+class QDragMoveEvent;
+class QDropEvent;
 class QEvent;
+class QMimeData;
 class QPushButton;
 class QStackedWidget;
 
@@ -33,7 +38,10 @@ struct CachedTrack;
 
 namespace tacetos {
 
+enum class DropKind;
+class DropFrame;
 class HealthWatcher;
+class ImportSummaryBar;
 class HomeScreen;
 class LibraryController;
 class LibraryEmpty;
@@ -42,6 +50,7 @@ class PlaylistPage;
 class PlaylistSection;
 class RulesPage;
 class ToSortPage;
+class FindPage;
 class LibraryFrame;
 class LibrarySidebar;
 enum class MainPage;
@@ -106,10 +115,16 @@ public:
     // there is a state model.
     SyncManager *syncManager() const { return sync_.get(); }
     LibrarySidebar *sidebar() const { return sidebar_; }
+    // Import section 17: the frame of a drag over the window and the summary bar.
+    DropFrame *dropFrame() const { return dropFrame_; }
+    ImportSummaryBar *summaryBar() const { return summary_; }
+    // The same as the drop of these local paths (a test calls it without a drag).
+    void importPaths(const QStringList &paths);
     QStackedWidget *pages() const { return pages_; }
     LibraryEmpty *libraryEmpty() const { return libraryEmpty_; }
     RulesPage *rulesPage() const { return rulesPage_; }
     ToSortPage *toSortPage() const { return toSortPage_; }
+    FindPage *findPage() const { return findPage_; }
     LibraryPage *libraryPage() const { return libraryPage_; }
     PlaylistSection *playlistSection() const { return playlistSection_; }
     PlaylistPage *playlistPage() const { return playlistPage_; }
@@ -138,6 +153,10 @@ signals:
 protected:
     void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private:
     void showWizardState(const QString &port);
@@ -156,6 +175,9 @@ private:
 
     HomeScreen *home_ = nullptr;
     LibrarySidebar *sidebar_ = nullptr;
+    DropFrame *dropFrame_ = nullptr;
+    ImportSummaryBar *summary_ = nullptr;
+    QWidget *pagesArea_ = nullptr;
     QStackedWidget *pages_ = nullptr;
     LibraryFrame *libraryFrame_ = nullptr;
     LibraryFrame *toSortFrame_ = nullptr;
@@ -163,8 +185,15 @@ private:
     LibraryEmpty *libraryEmpty_ = nullptr;
     RulesPage *rulesPage_ = nullptr;
     ToSortPage *toSortPage_ = nullptr;
+    LibraryFrame *findFrame_ = nullptr;
+    FindPage *findPage_ = nullptr;
     void wirePlaylists();
     void importPlaylists();
+    void startPlaylistImport(const QStringList &sources);
+    void wireImport();
+    void wireFind();
+    void showFindCount();
+    bool dragAccepted(const QMimeData *data, const QObject *source, DropKind *kind) const;
     PlaylistSection *playlistSection_ = nullptr;
     PlaylistPage *playlistPage_ = nullptr;
     LibraryPage *libraryPage_ = nullptr;

@@ -8,6 +8,9 @@
 #include "home/healthwindow.h"
 #include "home/homescreen.h"
 #include "home/updatewatcher.h"
+#include "import/dropframe.h"
+#include "import/findpage.h"
+#include "import/importsummary.h"
 #include "library/librarycontroller.h"
 #include "library/libraryempty.h"
 #include "library/libraryframe.h"
@@ -25,12 +28,17 @@
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeySequence>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QPushButton>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -282,6 +290,8 @@ void MainWindow::attachLibrary(const QString &dataFolder)
     }
 
     wirePlaylists(); // after the four pages: its page comes last
+    wireImport();
+    wireFind();
     sidebar_->setLibraryShown(true);
     library_->start();
     showLibraryState();
@@ -326,7 +336,8 @@ void MainWindow::showLibraryState()
         frame->setSettingsProblem(ready ? library_->settingsProblem() : QString());
     // A page that is off while the library is not ready: back to Library.
     const MainPage page = currentPage();
-    if (!ready && (page == MainPage::ToSort || page == MainPage::Rules))
+    showFindCount();
+    if (!ready && (page == MainPage::ToSort || page == MainPage::Rules || page == MainPage::ToFind))
         showPage(MainPage::Library);
 }
 
@@ -341,6 +352,8 @@ QWidget *MainWindow::pageWidget(MainPage page) const
         return toSortFrame_;
     case MainPage::Rules:
         return rulesFrame_;
+    case MainPage::ToFind:
+        return findFrame_;
     }
     return nullptr;
 }
@@ -359,6 +372,7 @@ QPushButton *MainWindow::headerButton(MainPage page) const
     case MainPage::ToSort:
         return rescan_;
     case MainPage::Rules:
+    case MainPage::ToFind:
         break;
     }
     return nullptr;
@@ -366,8 +380,11 @@ QPushButton *MainWindow::headerButton(MainPage page) const
 
 MainPage MainWindow::currentPage() const
 {
-    const int index = pages_->currentIndex();
-    return index >= 0 && index < 4 ? MainPage(index) : MainPage::Ipods;
+    for (int i = 0; i < 5; ++i) {
+        if (pageWidget(MainPage(i)) && pageWidget(MainPage(i)) == pages_->currentWidget())
+            return MainPage(i);
+    }
+    return MainPage::Ipods;
 }
 
 void MainWindow::showPage(MainPage page)
@@ -398,6 +415,7 @@ void MainWindow::refreshCurrentPage()
             library_->rescan();
         break;
     case MainPage::Rules:
+    case MainPage::ToFind:
         break;
     }
 }
@@ -454,6 +472,127 @@ void MainWindow::wirePlaylists()
     playlistSection_->refresh();
 }
 
+// Import sections 17.1 and 17.2: the summary bar, the lists and the playlists a run hands on.
+void MainWindow::wireImport()
+{
+    connect(library_.get(), &LibraryController::importFinished, this,
+            [this](const import::ImportReport &report) { summary_->showReport(report); });
+    connect(summary_, &ImportSummaryBar::showToSortRequested, this,
+            [this] { showPage(MainPage::ToSort); });
+    connect(summary_, &ImportSummaryBar::showDetailsRequested, this,
+            [this](const import::ImportReport &report) {
+                auto *dialog = new ImportDetailsDialog(report, this);
+                dialog->setAttribute(Qt::WA_DeleteOnClose);
+                dialog->open();
+            });
+    connect(library_.get(), &LibraryController::playlistsDropped, this,
+            &MainWindow::startPlaylistImport);
+}
+
+// Import section 17.5: the To find page, its count and the lists a drop hands on.
+void MainWindow::wireFind()
+{
+    findFrame_ = new LibraryFrame(false, pages_);
+    findFrame_->setObjectName(QStringLiteral("findFrame"));
+    findPage_ = new FindPage(library_.get(), findFrame_->body());
+    findFrame_->body()->layout()->addWidget(findPage_);
+    findPage_->setFolderOpener([this](const QString &folder) { open_(folder); });
+    findPage_->setPlaylistStore(
+        [this]() -> playlists::PlaylistStore * { return playlistSection_->store(); });
+    pages_->addWidget(findFrame_);
+    connect(findPage_, &FindPage::attentionChanged, this, &MainWindow::showFindCount);
+    connect(findPage_, &FindPage::playlistWritten, playlistSection_, &PlaylistSection::refresh);
+    connect(findPage_, &FindPage::showInLibraryRequested, this, [this](const QString &path) {
+        showPage(MainPage::Library);
+        libraryPage_->selectPaths({path});
+    });
+    connect(library_.get(), &LibraryController::listsDropped, this,
+            [this](const QStringList &paths) {
+                showPage(MainPage::ToFind);
+                findPage_->addFiles(paths);
+            });
+    showFindCount();
+}
+
+void MainWindow::showFindCount()
+{
+    if (!findPage_)
+        return;
+    const bool ready = library_->state() == library::LibraryState::Ready;
+    sidebar_->setCount(MainPage::ToFind, findPage_->attentionCount(),
+                       ready && findPage_->attentionCount() > 0);
+}
+
+bool MainWindow::dragAccepted(const QMimeData *data, const QObject *source, DropKind *kind) const
+{
+    // The drags inside the app are those of their views.
+    if (source || !library_ || !isLocalDrop(data))
+        return false;
+    if (library_->state() == library::LibraryState::NotSet) {
+        *kind = DropKind::ChooseFirst;
+        return true; // the frame says so; the drop does nothing
+    }
+    if (library_->state() != library::LibraryState::Ready)
+        return false;
+    QStringList paths;
+    for (const QUrl &url : data->urls())
+        paths << url.toLocalFile();
+    *kind = classifyDrop(paths);
+    return *kind != DropKind::None;
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    DropKind kind = DropKind::None;
+    if (!dragAccepted(event->mimeData(), event->source(), &kind)) {
+        QMainWindow::dragEnterEvent(event);
+        return;
+    }
+    dropFrame_->setKind(kind);
+    dropFrame_->setGeometry(pagesArea_->rect());
+    dropFrame_->raise();
+    dropFrame_->show();
+    if (kind == DropKind::ChooseFirst)
+        event->ignore();
+    else
+        event->acceptProposedAction();
+}
+
+void MainWindow::dragMoveEvent(QDragMoveEvent *event)
+{
+    if (dropFrame_->isVisible() && dropFrame_->kind() != DropKind::ChooseFirst)
+        event->acceptProposedAction();
+    else
+        QMainWindow::dragMoveEvent(event);
+}
+
+void MainWindow::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    dropFrame_->hide();
+    QMainWindow::dragLeaveEvent(event);
+}
+
+void MainWindow::dropEvent(QDropEvent *event)
+{
+    dropFrame_->hide();
+    DropKind kind = DropKind::None;
+    if (!dragAccepted(event->mimeData(), event->source(), &kind) || kind == DropKind::ChooseFirst) {
+        event->ignore();
+        return;
+    }
+    QStringList paths;
+    for (const QUrl &url : event->mimeData()->urls())
+        paths << url.toLocalFile();
+    event->acceptProposedAction();
+    importPaths(paths);
+}
+
+void MainWindow::importPaths(const QStringList &paths)
+{
+    if (library_ && library_->state() == library::LibraryState::Ready)
+        library_->startImport(paths, import::ImportOrigin::Drop);
+}
+
 void MainWindow::importPlaylists()
 {
     QMessageBox box(QMessageBox::Question, tr("Import playlists..."), tr("Import playlists..."),
@@ -469,6 +608,11 @@ void MainWindow::importPlaylists()
         if (!chosen.isEmpty())
             sources << chosen;
     }
+    startPlaylistImport(sources);
+}
+
+void MainWindow::startPlaylistImport(const QStringList &sources)
+{
     if (sources.isEmpty() || !playlistSection_->store())
         return;
     auto *dialog = new ImportDialog(this);
@@ -574,14 +718,24 @@ void MainWindow::setup()
     sidebar_ = new LibrarySidebar(central);
     sidebar_->setLibraryShown(false);
     row->addWidget(sidebar_);
-    pages_ = new QStackedWidget(central);
+    // The summary bar of an import sits over the page shown (import section 17.2).
+    pagesArea_ = new QWidget(central);
+    auto *area = new QVBoxLayout(pagesArea_);
+    area->setContentsMargins(0, 0, 0, 0);
+    area->setSpacing(0);
+    summary_ = new ImportSummaryBar(pagesArea_);
+    area->addWidget(summary_);
+    pages_ = new QStackedWidget(pagesArea_);
     pages_->setObjectName(QStringLiteral("pages"));
     pages_->addWidget(home_);
-    row->addWidget(pages_, 1);
+    area->addWidget(pages_, 1);
+    dropFrame_ = new DropFrame(pagesArea_);
+    row->addWidget(pagesArea_, 1);
+    setAcceptDrops(true);
     setCentralWidget(central);
     connect(sidebar_, &LibrarySidebar::pageRequested, this, &MainWindow::showPage);
 
-    // Section 11: Ctrl+1 to Ctrl+4 and F5.
+    // Section 11: Ctrl+1 to Ctrl+4 and F5; import section 17.5: Ctrl+5.
     const MainPage order[4] = {MainPage::Ipods, MainPage::Library, MainPage::ToSort,
                                MainPage::Rules};
     for (int i = 0; i < 4; ++i) {
@@ -589,6 +743,8 @@ void MainWindow::setup()
         const MainPage page = order[i];
         connect(shortcut, &QShortcut::activated, this, [this, page] { showPage(page); });
     }
+    auto *findShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_5), this);
+    connect(findShortcut, &QShortcut::activated, this, [this] { showPage(MainPage::ToFind); });
     auto *refresh = new QShortcut(QKeySequence(Qt::Key_F5), this);
     connect(refresh, &QShortcut::activated, this, &MainWindow::refreshCurrentPage);
 }
