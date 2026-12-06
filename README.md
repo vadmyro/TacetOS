@@ -51,7 +51,7 @@
 | Test devices | Disk image test devices, privileged helper | ✅ 6/6 |
 | **v0.2** | Install and reset wizard | ✅ 12/12 |
 | **v0.3** | TacetOS firmware | ✅ 12/12 |
-| **v0.4** | Music library and sync | ⏳ 7/13 |
+| **v0.4** | Music library and sync | ⏳ 9/13 |
 | **v0.5** | Settings, fonts, menus | ⏳ 0/8 |
 | **v0.6** | Themes | ⏳ 0/11 |
 | **v0.7** | Translations | ⏳ 0/3 |
@@ -69,8 +69,8 @@
 - [x] One-click sync: differences, progress, mirror mode with a preview of what will be deleted
 - [x] Automatic conversion of formats the iPod cannot play, optional space saving
 - [x] Music database built on the computer
-- [ ] Exported playlist to a "to find" list: what you already have, what is missing (no downloads, only links to legal sources)
-- [ ] Import folder and drag and drop: TacetOS tags, sorts and readies your own files, opens `.zip` albums, spots duplicates
+- [x] Exported playlist to a "to find" list: what you already have, what is missing (no downloads, only links to legal sources)
+- [x] Import folder and drag and drop: TacetOS tags, sorts and readies your own files, opens `.zip` albums, spots duplicates
 - [ ] iPod card: a faithful drawing of the model and its colour, a storage bar by type, a clear summary
 - [ ] iPod file browser: see, move, rename and delete the files on the iPod, with the same change offered in the library
 - [ ] Real-device test with a full library
