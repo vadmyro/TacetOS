@@ -4,7 +4,7 @@
 
 Only **facts** go in this file, in our own format, each with the sources it was checked against. Nothing is copied from another project's files.
 
-Status: the format is defined and all ten models are filled: the iPod 1G/2G, 3G, 4G, Color and Video, the Mini 1G and 2G, the Nano 1G and 2G, and the Classic 6G (the example). Each model also lists its variants (capacity, release period, Apple model numbers), which the app uses to name the exact iPod. The facts still weak are listed in each model's `to_verify`, and the facts on which sources disagree are in "Contradicting facts" below. `tests/models/tst_models.cpp` reads `models.toml` and checks that the ten models and all their fields are there.
+Status: the format is defined and all ten models are filled: the iPod 1G/2G, 3G, 4G, Color and Video, the Mini 1G and 2G, the Nano 1G and 2G, and the Classic 6G (the example). Each model also lists its variants (capacity, release period, Apple model numbers), which the app uses to name the exact iPod. The facts still weak are listed in each model's `to_verify`, and the facts on which sources disagree are in "Contradicting facts" below. Each model also lists the colours Apple sold it in, with the Apple model numbers and the serial number endings of each colour, so that the app can draw the right iPod. `tests/models/tst_models.cpp` reads `models.toml` and checks that the ten models and all their fields are there.
 
 ## File layout
 
@@ -91,6 +91,26 @@ One table per variant of a model: a capacity that Apple sold, in one release per
 
 A model number appears in one variant only, in the whole file. A variant is **confirmed** when it has two sources and its `to_verify` is empty. No source we could read gives release dates, so `released` is in `to_verify` for every variant until someone reads Apple's own pages.
 
+### `[model.colour.<key>]`
+
+One table per colour that Apple sold the model in. The app uses them to draw the iPod in its colour and to guess the colour from the serial number (`colourFromSerial` in `src/device/models.h`). The key is lowercase letters, digits and dashes, no dot, and is never changed once published: `white`, `black`, `silver`, `blue`, `green`, `pink`, `red`, `gold` or `u2` (the black and red special edition).
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name` | string | The name shown to the user |
+| `face` | string | The colour of the front, as `#rrggbb` in lower case |
+| `wheel` | string | The colour of the click wheel, same shape |
+| `apple_models` | array of strings | Apple model numbers of this colour, written as in `[model.variant.<key>]`, found in both sources |
+| `apple_models_unconfirmed` | array of strings | Optional. Model numbers found in one source only |
+| `serial_suffixes` | array of strings | The last three characters of the serial number that Apple printed on the iPod, upper case, found in both sources and agreeing on the model number |
+| `serial_suffixes_unconfirmed` | array of strings | Optional. Endings found in one source only |
+| `sources` | array of strings | Source ids, at least two |
+| `to_verify` | array of strings | `apple_models` when `apple_models_unconfirmed` is not empty, `serial_suffixes` when `serial_suffixes_unconfirmed` is not empty. Empty otherwise |
+
+`face` and `wheel` are drawing colours that TacetOS chose from the name of the finish. They are not facts and need no source: no source we could read gives a hue, only the name of the finish, and the app never uses them to decide anything. The colour names, the model numbers and the endings are facts.
+
+A serial number ending, and a model number, appear in one colour only, in the whole file. Every model number of a variant is in a colour of the same model, and every confirmed model number of a colour is in a variant of the same model. When a model has an ending in `serial_suffixes_unconfirmed`, `serial_suffixes` is in the `to_verify` of the model.
+
 ### `[model.sources]`
 
 One key per fact, each a list of source ids declared in the `[sources.*]` tables. The fact names are:
@@ -102,6 +122,8 @@ One key per fact, each a list of source ids declared in the `[sources.*]` tables
 | `screen` | The whole `[model.screen]` table |
 | `storage` | The whole `[model.storage]` table |
 | `variants` | All the `[model.variant.*]` tables of the model |
+| `colours` | The names, `apple_models` and model numbers of the `[model.colour.*]` tables |
+| `serial_suffixes` | The `serial_suffixes` of the `[model.colour.*]` tables |
 | `install_method` | `[model.install]` |
 | `bootloader_target` | The build target name |
 
@@ -135,6 +157,8 @@ Result of the cross review of `models.toml` (2026-11-08). Each entry is a place 
 | `ipod-video` | `name` | The same hardware was sold as Video, then as Classic in 2007. The id is the same | One model, named Video. It must not be confused with `classic-6g`, which has another id and another install method |
 | all except `ipod-1g2g` | `usb_disk_mode` | The id database lists one id per model without saying which mode it is. Disk Mode is assumed to share the normal id | Same id as `normal`, and the fact is in `to_verify` |
 | `ipod-4g` | `variants` | The table of model numbers gives 25 GB for the U2 special edition (`9787`). No 4th generation was sold with that capacity, and the `capacities_gb` of the model has a 30 GB entry that no variant has | `9787` is in the 20 GB variant, and the capacity is in the `to_verify` of the variant. `capacities_gb` is left as it was until Apple's pages are read |
+| `ipod-video`, `ipod-4g` | `serial_suffixes` | The ending `V9V` is the model number `9787` (4th generation U2) in one source and `A452` (Video U2) in the other | The ending is left out of the file, in both models |
+| all | `colours`, `serial_suffixes` | The second source (the catalog of an iPod manager) lists the same models and mostly the same endings as the first (a library), and it may have started from it. It adds endings and model numbers that the first one does not have (all those are in the `unconfirmed` lists) and no ending contradicts the first one except `V9V`, but the two are not fully independent | Read as two sources. The release checklist asks for a check on a real iPod of each model before it is called supported |
 | all | `variants` | Only one source (the table of model numbers) gives the model numbers and the capacities, and none gives release dates. Only the Classic has a second source for its capacities (the manual of the firmware base) | `variants` is in `to_verify` of every model |
 | all | `storage` | No source we could read offline gives capacities. They come from general knowledge, and `diagonal_inches` is left out | `storage` is in `to_verify` for every model |
 

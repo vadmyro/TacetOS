@@ -56,6 +56,18 @@ title = "Table of Apple model numbers of the libgpod library: capacity and gener
 location = "https://github.com/hyperair/libgpod/blob/master/src/itdb_device.c (the table of model numbers, read as of the check date)"
 checked = 2026-11-09
 
+[sources.libgpod-serials]
+kind = "database"
+title = "Same libgpod file, other tables: the serial number ending > Apple model number list, and the finish given to each model number (facts only, nothing copied)"
+location = "https://github.com/hyperair/libgpod/blob/master/src/itdb_device.c (the list of serial number endings and the table of model numbers, read as of the check date)"
+checked = 2026-12-06
+
+[sources.ipod-registry]
+kind = "database"
+title = "Device catalog of the iOpenPod project: finish of each Apple model number, and its own list of serial number endings (facts only, nothing copied)"
+location = "https://github.com/TheRealSavi/iOpenPod/blob/main/src/device_registry/data/catalog.py (the model rows and the serial suffix list, read as of the check date)"
+checked = 2026-12-06
+
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
@@ -110,6 +122,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table", "fw-manual"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 # Variants. Two of them share the name "iPod Classic 160 GB": the thick one of
@@ -147,6 +161,26 @@ released = "late 2009"
 apple_models = ["C293", "C297"]
 sources = ["libgpod-table", "fw-manual"]
 to_verify = ["released", "apple_models"]
+
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.black]
+name = "Black"
+face = "#1c1c1e"
+wheel = "#1c1c1e"
+apple_models = ["B147", "B150", "B565", "C297"]
+serial_suffixes = ["2C7", "9ZU", "YMV", "YMX"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.silver]
+name = "Silver"
+face = "#c9ccd0"
+wheel = "#e8e8e6"
+apple_models = ["B029", "B145", "B562", "C293"]
+serial_suffixes = ["2C5", "9ZS", "Y5N", "YMU"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
 
 # ---------------------------------------------------------------------------
 # Disk models before the Classic. They all use the "partition" install method
@@ -202,6 +236,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.1g-5gb]
@@ -235,6 +271,17 @@ released = "2002"
 apple_models = ["8738", "8741"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
+
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.white]
+name = "White"
+face = "#f2f2f0"
+wheel = "#f2f2f0"
+apple_models = ["8513", "8541", "8697", "8709", "8737", "8738", "8740", "8741"]
+serial_suffixes = ["LG6", "MJ2", "ML1", "MMB", "MMC", "MME", "MMF", "NAM", "NGE", "NGH"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
 
 [[model]]
 id = "ipod-3g"
@@ -274,6 +321,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.10gb]
@@ -316,6 +365,17 @@ apple_models = ["9245"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
 
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.white]
+name = "White"
+face = "#f2f2f0"
+wheel = "#f2f2f0"
+apple_models = ["8946", "8948", "8976", "9244", "9245", "9460"]
+serial_suffixes = ["NLW", "NLY", "NM7", "NRH", "PNT", "PNU", "PQ5", "QQF"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
 # The grayscale 4th generation. One of the tools of the firmware base uses a
 # different internal name for this target; the build target and the bootloader
 # file are "ipod4g", which is what is used here.
@@ -357,6 +417,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 # Special editions (U2) and the HP-branded models are the same hardware as
@@ -380,6 +442,26 @@ apple_models = ["9268", "E436"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
 
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.white]
+name = "White"
+face = "#f2f2f0"
+wheel = "#f2f2f0"
+apple_models = ["9268", "9282", "E436"]
+serial_suffixes = ["PQ7", "PS9", "Q8U"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.u2]
+name = "U2 special edition"
+face = "#1c1c1e"
+wheel = "#c8102e"
+apple_models = ["9787"]
+serial_suffixes = ["S2X"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
 # The colour-screen 4th generation (sold as Photo, then Color, and the U2
 # edition). One USB id for all of them.
 [[model]]
@@ -387,7 +469,7 @@ id = "ipod-color"
 family = "ipod"
 name = "iPod Color / Photo (4th generation)"
 bootloader_target = "ipodcolor"
-to_verify = ["usb_disk_mode", "storage", "variants"]
+to_verify = ["usb_disk_mode", "storage", "variants", "serial_suffixes"]
 
 [model.usb]
 normal = ["05ac:1204"]
@@ -420,6 +502,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.20gb]
@@ -453,6 +537,28 @@ released = "2004"
 apple_models = ["9586", "9830"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
+
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.white]
+name = "White"
+face = "#f2f2f0"
+wheel = "#f2f2f0"
+apple_models = ["9585", "9586", "9829", "9830", "A079", "S492"]
+serial_suffixes = ["R5Q", "R5R", "R5T", "SAY", "SAZ", "SB1", "TDS", "TDU"]
+apple_models_unconfirmed = ["A215"]
+serial_suffixes_unconfirmed = ["U5H"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["apple_models", "serial_suffixes"]
+
+[model.colour.u2]
+name = "U2 special edition"
+face = "#1c1c1e"
+wheel = "#c8102e"
+apple_models = ["A127"]
+serial_suffixes = ["TM2"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
 
 # The two Mini generations show the same USB id, so the app cannot tell them
 # apart by USB. They have separate build targets and bootloader files, and
@@ -496,6 +602,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 # The same capacity exists in both mini models: the model is decided first
@@ -508,12 +616,59 @@ apple_models = ["9160", "9434", "9435", "9436", "9437"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
 
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.silver]
+name = "Silver"
+face = "#c9ccd0"
+wheel = "#f2f2f0"
+apple_models = ["9160"]
+serial_suffixes = ["PFW", "PRC"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.blue]
+name = "Blue"
+face = "#7fb2e5"
+wheel = "#f2f2f0"
+apple_models = ["9436"]
+serial_suffixes = ["QKL", "QKQ"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.green]
+name = "Green"
+face = "#9ad77a"
+wheel = "#f2f2f0"
+apple_models = ["9434"]
+serial_suffixes = ["QKJ", "QKN"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.pink]
+name = "Pink"
+face = "#f4a7c3"
+wheel = "#f2f2f0"
+apple_models = ["9435"]
+serial_suffixes = ["QKK", "QKP"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.gold]
+name = "Gold"
+face = "#e4c77b"
+wheel = "#f2f2f0"
+apple_models = ["9437"]
+serial_suffixes = ["QKM", "QKR"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
 [[model]]
 id = "mini-2g"
 family = "mini"
 name = "iPod Mini (2nd generation)"
 bootloader_target = "ipodmini2g"
-to_verify = ["usb_disk_mode", "storage", "variants"]
+to_verify = ["usb_disk_mode", "storage", "variants", "serial_suffixes"]
 
 [model.usb]
 normal = ["05ac:1205"]
@@ -546,6 +701,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.4gb]
@@ -564,6 +721,45 @@ apple_models = ["9801", "9803", "9805", "9807"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
 
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.silver]
+name = "Silver"
+face = "#c9ccd0"
+wheel = "#f2f2f0"
+apple_models = ["9800", "9801"]
+serial_suffixes = ["S41", "S42", "S4C"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.blue]
+name = "Blue"
+face = "#7fb2e5"
+wheel = "#f2f2f0"
+apple_models = ["9802", "9803"]
+serial_suffixes = ["S43", "S44"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.green]
+name = "Green"
+face = "#9ad77a"
+wheel = "#f2f2f0"
+apple_models = ["9806", "9807"]
+serial_suffixes = ["S47", "S48", "S4J"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.pink]
+name = "Pink"
+face = "#f4a7c3"
+wheel = "#f2f2f0"
+apple_models = ["9804", "9805"]
+serial_suffixes = ["S45"]
+serial_suffixes_unconfirmed = ["S4G", "S4H"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["serial_suffixes"]
+
 # ---------------------------------------------------------------------------
 # Video and the two Nano generations. They also use the "partition" install
 # method and keep the original firmware reachable. Capacities are general
@@ -578,7 +774,7 @@ id = "ipod-video"
 family = "ipod"
 name = "iPod Video (5th generation)"
 bootloader_target = "ipodvideo"
-to_verify = ["usb_disk_mode", "storage", "variants"]
+to_verify = ["usb_disk_mode", "storage", "variants", "serial_suffixes"]
 
 [model.usb]
 normal = ["05ac:1209"]
@@ -611,6 +807,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.5g-30gb]
@@ -645,6 +843,36 @@ apple_models = ["A448", "A450"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
 
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.white]
+name = "White"
+face = "#f2f2f0"
+wheel = "#f2f2f0"
+apple_models = ["A002", "A003", "A444", "A448"]
+serial_suffixes = ["SZ9", "SZA", "SZU", "V9K", "V9L", "V9P", "V9Q", "WEC", "WED", "WEG", "WEH", "WEL", "WU9"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.black]
+name = "Black"
+face = "#1c1c1e"
+wheel = "#1c1c1e"
+apple_models = ["A146", "A147", "A446", "A450"]
+serial_suffixes = ["TXK", "TXL", "TXM", "TXN", "V95", "V96", "V9M", "V9N", "V9R", "V9S", "VQM", "WEE", "WEF", "WEJ", "WEK", "WUC"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.u2]
+name = "U2 special edition"
+face = "#1c1c1e"
+wheel = "#c8102e"
+apple_models = ["A452", "A664"]
+serial_suffixes = ["W9G"]
+serial_suffixes_unconfirmed = ["WEM"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["serial_suffixes"]
+
 # The first Nano. The storage is flash, but the firmware sees it through the
 # same ATA interface as the disk models, so "interface" is "ata" here.
 [[model]]
@@ -652,7 +880,7 @@ id = "nano-1g"
 family = "nano"
 name = "iPod Nano (1st generation)"
 bootloader_target = "ipodnano1g"
-to_verify = ["usb_disk_mode", "storage", "variants"]
+to_verify = ["usb_disk_mode", "storage", "variants", "serial_suffixes"]
 
 [model.usb]
 normal = ["05ac:120a"]
@@ -685,6 +913,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.1gb]
@@ -711,6 +941,28 @@ apple_models = ["A005", "A107"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
 
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.white]
+name = "White"
+face = "#f2f2f0"
+wheel = "#f2f2f0"
+apple_models = ["A004", "A005", "A350"]
+serial_suffixes = ["SZB", "SZC", "SZT", "SZV", "SZW", "UNA", "UNB"]
+serial_suffixes_unconfirmed = ["TUZ", "TV0", "UYN"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["serial_suffixes"]
+
+[model.colour.black]
+name = "Black"
+face = "#1c1c1e"
+wheel = "#1c1c1e"
+apple_models = ["A099", "A107", "A352"]
+serial_suffixes = ["TJT", "TJU", "TK2", "TK3", "UPR", "UPS"]
+serial_suffixes_unconfirmed = ["TUY", "TV1", "UYP"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["serial_suffixes"]
+
 # The second Nano. Raw NAND flash, and a different chip family from the Nano
 # 1G. The bootloader still goes in through the disk (the install tool renames
 # files in the firmware partition and uses a bootloader file with its own
@@ -724,7 +976,7 @@ id = "nano-2g"
 family = "nano"
 name = "iPod Nano (2nd generation)"
 bootloader_target = "ipodnano2g"
-to_verify = ["usb_disk_mode", "usb_dfu", "storage", "variants"]
+to_verify = ["usb_disk_mode", "usb_dfu", "storage", "variants", "serial_suffixes"]
 
 [model.usb]
 normal = ["05ac:1260"]
@@ -757,6 +1009,8 @@ screen = ["fw-config", "fw-manual"]
 storage = ["fw-config", "fw-manual"]
 install_method = ["fw-manual", "installer-devices"]
 variants = ["libgpod-table"]
+colours = ["libgpod-serials", "ipod-registry"]
+serial_suffixes = ["libgpod-serials", "ipod-registry"]
 bootloader_target = ["fw-config", "installer-devices"]
 
 [model.variant.2gb]
@@ -782,3 +1036,63 @@ released = "2006"
 apple_models = ["A497", "A726"]
 sources = ["libgpod-table"]
 to_verify = ["capacity_gb", "released", "apple_models"]
+
+# Colours sold, with the Apple model numbers and the serial number endings of
+# each. Entries in the *_unconfirmed lists were found in one source only.
+[model.colour.black]
+name = "Black"
+face = "#1c1c1e"
+wheel = "#1c1c1e"
+apple_models = ["A497"]
+serial_suffixes = ["VQT", "VQU"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.silver]
+name = "Silver"
+face = "#c9ccd0"
+wheel = "#f2f2f0"
+apple_models = ["A426", "A477"]
+serial_suffixes = ["V8T", "V8U", "VQ5", "VQ6"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.blue]
+name = "Blue"
+face = "#7fb2e5"
+wheel = "#f2f2f0"
+apple_models = ["A428"]
+serial_suffixes = ["V8W", "V8X"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.green]
+name = "Green"
+face = "#9ad77a"
+wheel = "#f2f2f0"
+apple_models = ["A487"]
+serial_suffixes = ["VQH", "VQJ"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = []
+
+[model.colour.pink]
+name = "Pink"
+face = "#f4a7c3"
+wheel = "#f2f2f0"
+apple_models = ["A489"]
+serial_suffixes = ["VKL", "VQK"]
+serial_suffixes_unconfirmed = ["VQL"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["serial_suffixes"]
+
+[model.colour.red]
+name = "Red"
+face = "#d12a2f"
+wheel = "#f2f2f0"
+apple_models = ["A725", "A726"]
+serial_suffixes = ["WL2", "WL3", "X9A", "X9B"]
+apple_models_unconfirmed = ["A899"]
+serial_suffixes_unconfirmed = ["YER", "YES"]
+sources = ["libgpod-serials", "ipod-registry"]
+to_verify = ["apple_models", "serial_suffixes"]
+
