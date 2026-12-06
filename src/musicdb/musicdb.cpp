@@ -140,14 +140,16 @@ QByteArray buildTextFile(const QVector<DbTrack> &tracks, int field, QVector<qint
 
 // Reading ------------------------------------------------------------------------------
 
+// Holds its own copy of the bytes (shared, not copied): `files[name]` on a const map
+// gives a temporary, so a pointer to it would not outlive the call that opens the reader.
 struct Reader
 {
-    const QByteArray *data = nullptr;
+    QByteArray data;
     bool swap = false;
 
     qint32 at(int offset) const
     {
-        const uchar *p = reinterpret_cast<const uchar *>(data->constData()) + offset;
+        const uchar *p = reinterpret_cast<const uchar *>(data.constData()) + offset;
         quint32 v;
         if (swap)
             v = (quint32(p[0]) << 24) | (quint32(p[1]) << 16) | (quint32(p[2]) << 8) | p[3];
@@ -155,13 +157,13 @@ struct Reader
             v = (quint32(p[3]) << 24) | (quint32(p[2]) << 16) | (quint32(p[1]) << 8) | p[0];
         return static_cast<qint32>(v);
     }
-    int size() const { return static_cast<int>(data->size()); }
+    int size() const { return static_cast<int>(data.size()); }
 };
 
 // Section 3.1: the magic number tells the byte order.
 bool openReader(const QByteArray &data, Reader &reader)
 {
-    reader.data = &data;
+    reader.data = data;
     reader.swap = false;
     if (data.size() < 4)
         return false;
@@ -182,7 +184,7 @@ bool readEntry(const Reader &file, qint64 position, qint32 *trackIndex, QByteArr
     const qint32 length = file.at(p);
     if (length < 1 || static_cast<qint64>(p) + 8 + length > file.size())
         return false;
-    const char *start = file.data->constData() + p + 8;
+    const char *start = file.data.constData() + p + 8;
     const void *zero = std::memchr(start, 0, static_cast<size_t>(length));
     if (!zero)
         return false;
