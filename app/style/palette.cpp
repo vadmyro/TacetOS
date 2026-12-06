@@ -15,6 +15,8 @@ Palette Palette::light()
     p.border = QColor(QStringLiteral("#E3E1DC"));
     p.accent = QColor(QStringLiteral("#FF5A4E"));
     p.danger = QColor(QStringLiteral("#C2362B"));
+    p.spacePhotos = QColor(QStringLiteral("#2F7D8C"));
+    p.spaceOther = QColor(QStringLiteral("#8A8E96"));
     p.button = QColor(QStringLiteral("#1C1F24"));
     p.buttonText = QColor(QStringLiteral("#F6F5F2"));
     p.buttonHover = QColor(QStringLiteral("#33373E"));
@@ -31,6 +33,8 @@ Palette Palette::dark()
     p.border = QColor(QStringLiteral("#353A42"));
     p.accent = QColor(QStringLiteral("#FF5A4E"));
     p.danger = QColor(QStringLiteral("#FF7A70"));
+    p.spacePhotos = QColor(QStringLiteral("#4FA3B3"));
+    p.spaceOther = QColor(QStringLiteral("#7A7F88"));
     p.button = QColor(QStringLiteral("#F6F5F2"));
     p.buttonText = QColor(QStringLiteral("#1C1F24"));
     p.buttonHover = QColor(QStringLiteral("#E3E1DC"));
@@ -51,6 +55,9 @@ QPalette Palette::toQPalette() const
     pal.setColor(QPalette::ToolTipBase, card);
     pal.setColor(QPalette::ToolTipText, text);
     pal.setColor(QPalette::Highlight, accent);
+    pal.setColor(QPalette::Mid, border);
+    pal.setColor(QPalette::Link, spacePhotos);
+    pal.setColor(QPalette::LinkVisited, spaceOther);
     pal.setColor(QPalette::Disabled, QPalette::WindowText, textSecondary);
     pal.setColor(QPalette::Disabled, QPalette::Text, textSecondary);
     pal.setColor(QPalette::Disabled, QPalette::ButtonText, textSecondary);
@@ -118,6 +125,19 @@ QFrame[role="dot-secondary"] {
 QFrame[role="dot-danger"] {
     background: %7;
 }
+QFrame[role="dot-photos"], QFrame[role="dot-other"], QFrame[role="dot-track"] {
+    border: none;
+    border-radius: 4px;
+}
+QFrame[role="dot-photos"] {
+    background: %11;
+}
+QFrame[role="dot-other"] {
+    background: %12;
+}
+QFrame[role="dot-track"] {
+    background: %5;
+}
 QPushButton {
     background: transparent;
     color: %3;
@@ -159,14 +179,14 @@ QLabel#bootLogoPreview {
     border-radius: 8px;
     padding: 8px;
 }
-QProgressBar#spaceBar, QProgressBar#busyBar {
+QProgressBar#busyBar {
     background: %5;
     border: none;
     border-radius: 3px;
     max-height: 6px;
     text-align: center;
 }
-QProgressBar#spaceBar::chunk, QProgressBar#busyBar::chunk {
+QProgressBar#busyBar::chunk {
     background: %6;
     border-radius: 3px;
 }
@@ -245,7 +265,9 @@ QProgressBar#bigProgressBar::chunk {
                    p.danger.name(),        // %7
                    p.button.name(),        // %8
                    p.buttonText.name(),    // %9
-                   p.buttonHover.name());  // %10
+                   p.buttonHover.name(),   // %10
+                   p.spacePhotos.name(),   // %11
+                   p.spaceOther.name());   // %12
 }
 
 } // namespace tacetos
