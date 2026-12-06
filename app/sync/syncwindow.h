@@ -94,6 +94,8 @@ private:
     void showPlan(const sync::SyncPlan &plan);
     void fillRows();
     void fillSpace();
+    void fillConverter();
+    void checkAgain();
     void onSyncClicked();
     void startRun();
     void onProgress(const QString &port, const sync::SyncProgress &progress);
@@ -110,11 +112,15 @@ private:
     Page page_ = Page::Comparing;
     sync::SyncPlan plan_;
     bool planned_ = false;
+    // Section 17.7: ffmpeg was found when the plan was asked.
+    bool converterFound_ = false;
     // The plan has to be made again with the mirror box as it is.
     int generation_ = 0;
     QPointer<QThread> thread_;
     QElapsedTimer copying_;
     bool copyingStarted_ = false;
+    QElapsedTimer converting_;
+    bool convertingStarted_ = false;
     bool closeAfterRun_ = false;
     bool ejectedByUser_ = false;
     sync::SyncResult lastResult_;
@@ -134,6 +140,15 @@ private:
     QLabel *upToDate_ = nullptr;
     QCheckBox *mirror_ = nullptr;
     QCheckBox *eject_ = nullptr;
+    Row convertRow_;
+    QCheckBox *saveSpace_ = nullptr;
+    // ffmpeg is missing (section 17.7).
+    QLabel *spaceNeedsFfmpeg_ = nullptr;
+    QLabel *needFfmpeg_ = nullptr;
+    QWidget *install_ = nullptr;
+    QLabel *command_ = nullptr;
+    QPushButton *copyCommand_ = nullptr;
+    QPushButton *checkAgain_ = nullptr;
     QLabel *toSortText_ = nullptr;
     QPushButton *toSortShow_ = nullptr;
     // Run.

@@ -83,6 +83,48 @@ void SyncManager::setEject(const QString &serial, bool on)
     settings->setValue(groupOf(serial) + QStringLiteral("/eject"), on);
 }
 
+bool SyncManager::saveSpaceFor(const QString &serial) const
+{
+    if (serial.isEmpty())
+        return false;
+    QSettings fallback;
+    QSettings *settings = settings_ ? settings_ : &fallback;
+    return settings->value(groupOf(serial) + QStringLiteral("/saveSpace"), false).toBool();
+}
+
+void SyncManager::setSaveSpace(const QString &serial, bool on)
+{
+    if (serial.isEmpty())
+        return;
+    QSettings fallback;
+    QSettings *settings = settings_ ? settings_ : &fallback;
+    settings->setValue(groupOf(serial) + QStringLiteral("/saveSpace"), on);
+}
+
+const sync::Converter &SyncManager::converter(bool again)
+{
+    if (!converter_ || (again && !converter_->found())) {
+        converter_ = converterSource_ ? converterSource_() : sync::findConverter();
+        // `ffmpeg version 7.1 Copyright ...`: the third word is the version.
+        log(journal::Level::Info, {},
+            converter_->found() ? QStringLiteral("converter: ffmpeg %1, mp3 yes")
+                                      .arg(converter_->version.section(QLatin1Char(' '), 2, 2))
+                                : QStringLiteral("converter: missing"));
+    }
+    return *converter_;
+}
+
+void SyncManager::setConverterSource(std::function<sync::Converter()> source)
+{
+    converterSource_ = std::move(source);
+    converter_.reset();
+}
+
+QString SyncManager::convertFolder() const
+{
+    return QDir(library_.dataFolder()).filePath(QStringLiteral("sync/converted"));
+}
+
 QString SyncManager::keyOf(const QString &port) const
 {
     const auto entry = model_.entry(port);
@@ -199,6 +241,10 @@ bool SyncManager::startRun(const QString &port, bool mirror,
     const sync::PlaylistSources playlists = playlistSources(port);
     request.cacheFile = playlists.cacheFile;
     request.playlistStaging = playlists.stagingFolder;
+    request.convertFolder = convertFolder();
+    request.converter = converter();
+    // Sync is off with the box on and no ffmpeg: the box counts only with one.
+    request.saveSpace = saveSpaceFor(keyOf(port)) && request.converter.found();
     const std::shared_ptr<std::atomic<bool>> present = present_;
     request.target.stillThere = [present] { return present->load(); };
     if (spaceSource_) {

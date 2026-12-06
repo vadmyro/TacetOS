@@ -61,6 +61,8 @@ public:
     // nothing is written.
     bool mirrorFor(const QString &serial) const;
     bool ejectFor(const QString &serial) const;
+    bool saveSpaceFor(const QString &serial) const;
+    void setSaveSpace(const QString &serial, bool on);
     void setMirror(const QString &serial, bool on);
     void setEject(const QString &serial, bool on);
 
@@ -96,6 +98,13 @@ public:
 
     // Starts a run with its own worker. False when one runs, the iPod is not `ready` or the
     // library folder is not set; the reason is a line of the journal.
+    // Section 17.7: the ffmpeg of the system, looked for once, then again while it is missing
+    // when `again` is set. Each look is a line of the journal.
+    const sync::Converter &converter(bool again = false);
+    // For the tests: instead of `sync::findConverter`.
+    void setConverterSource(std::function<sync::Converter()> source);
+    // The cache of the converted copies (section 17.6).
+    QString convertFolder() const;
     // Where the playlists of a sync of this iPod come from (playlists.md section 7.4).
     sync::PlaylistSources playlistSources(const QString &port) const;
 
@@ -148,6 +157,8 @@ private:
     bool ejectAvailable_;
     SpaceSource spaceSource_;
 
+    std::function<sync::Converter()> converterSource_;
+    std::optional<sync::Converter> converter_;
     QHash<QString, QPointer<SyncWindow>> windows_;
     QString runningPort_;
     std::unique_ptr<sync::SyncWorker> worker_;

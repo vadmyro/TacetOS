@@ -4,12 +4,16 @@
 #include "sync/syncwindow.h"
 
 #include "library/librarycontroller.h"
+#include "sync/sources.h"
 #include "sync/syncmanager.h"
 
 #include <QBoxLayout>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCloseEvent>
+#include <QFile>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -61,6 +65,23 @@ QListWidget *makeList(const QString &name, QWidget *parent)
     list->setVisible(false);
     list->setMaximumHeight(140);
     return list;
+}
+
+// Section 17.7: the command that installs ffmpeg on this system, empty when there is none.
+QString ffmpegCommand()
+{
+#if defined(Q_OS_WIN)
+    return sync::installCommand(sync::HostSystem::Windows, {});
+#elif defined(Q_OS_MACOS)
+    return sync::installCommand(sync::HostSystem::MacOs, {});
+#else
+    for (const char *name : {"/etc/os-release", "/usr/lib/os-release"}) {
+        QFile file(QString::fromLatin1(name));
+        if (file.open(QIODevice::ReadOnly))
+            return sync::installCommand(sync::HostSystem::Linux, QString::fromUtf8(file.readAll()));
+    }
+    return sync::installCommand(sync::HostSystem::Linux, {});
+#endif
 }
 
 } // namespace
@@ -130,6 +151,13 @@ SyncWindow::SyncWindow(SyncManager &manager, const QString &port, const QString 
         refresh();
     });
     connect(eject_, &QCheckBox::toggled, this, [this](bool on) { manager_.setEject(key_, on); });
+    connect(saveSpace_, &QCheckBox::toggled, this, [this](bool on) {
+        manager_.setSaveSpace(key_, on);
+        refresh();
+    });
+    connect(copyCommand_, &QPushButton::clicked, this,
+            [this] { QGuiApplication::clipboard()->setText(command_->text()); });
+    connect(checkAgain_, &QPushButton::clicked, this, &SyncWindow::checkAgain);
     connect(toSortShow_, &QPushButton::clicked, &manager_, &SyncManager::requestToSort);
     connect(&manager_, &SyncManager::syncProgress, this, &SyncWindow::onProgress);
     connect(&manager_, &SyncManager::runFinished, this, &SyncWindow::onFinished);
@@ -141,7 +169,11 @@ SyncWindow::SyncWindow(SyncManager &manager, const QString &port, const QString 
     mirror_->setChecked(manager_.mirrorFor(key_));
     eject_->setChecked(manager_.ejectFor(key_));
     eject_->setVisible(manager_.ejectAvailable());
+    QSignalBlocker blockSaveSpace(saveSpace_);
+    saveSpace_->setChecked(manager_.saveSpaceFor(key_));
 
+    // A missing ffmpeg is looked for again each time a window opens (section 17.7).
+    manager_.converter(true);
     refresh();
 }
 
@@ -193,13 +225,14 @@ void SyncWindow::buildPages(QStackedWidget *pages)
     previewLayout->addWidget(upToDate_);
     copyRow_ = makeRow(QStringLiteral("syncRowCopy"), tr("To copy"), false, preview);
     replaceRow_ = makeRow(QStringLiteral("syncRowReplace"), tr("To replace"), false, preview);
+    convertRow_ = makeRow(QStringLiteral("syncRowConvert"), tr("To convert"), false, preview);
     removeRow_ = makeRow(QStringLiteral("syncRowRemove"), tr("To remove"), true, preview);
     skippedRow_ = makeRow(QStringLiteral("syncRowSkipped"), tr("Not sent"), true, preview);
     sameRow_ = makeRow(QStringLiteral("syncRowSame"), tr("Up to date"), false, preview);
     // The whole line is its name: the count comes with each plan.
     playlistsRow_ = makeRow(QStringLiteral("syncRowPlaylists"), {}, true, preview);
-    for (Row *row :
-         {&copyRow_, &replaceRow_, &removeRow_, &skippedRow_, &sameRow_, &playlistsRow_}) {
+    for (Row *row : {&copyRow_, &replaceRow_, &convertRow_, &removeRow_, &skippedRow_, &sameRow_,
+                     &playlistsRow_}) {
         previewLayout->addWidget(row->widget);
         if (row->list)
             previewLayout->addWidget(row->list);
@@ -211,6 +244,23 @@ void SyncWindow::buildPages(QStackedWidget *pages)
     mirror_->setObjectName(QStringLiteral("syncMirror"));
     eject_ = new QCheckBox(tr("Eject the iPod when the sync is done"), preview);
     eject_->setObjectName(QStringLiteral("syncEjectBox"));
+    saveSpace_ =
+        new QCheckBox(tr("Save space: send lossless files (FLAC, ALAC, WAV...) as MP3"), preview);
+    saveSpace_->setObjectName(QStringLiteral("syncSaveSpace"));
+    spaceNeedsFfmpeg_ = makeLabel(QStringLiteral("syncSpaceNeedsFfmpeg"), preview, "danger");
+    spaceNeedsFfmpeg_->setText(tr("Saving space needs ffmpeg with MP3 support."));
+    needFfmpeg_ = makeLabel(QStringLiteral("syncNeedFfmpeg"), preview);
+    install_ = new QWidget(preview);
+    install_->setObjectName(QStringLiteral("syncInstall"));
+    auto *installLayout = new QHBoxLayout(install_);
+    installLayout->setContentsMargins(0, 0, 0, 0);
+    command_ = makeLabel(QStringLiteral("syncCommand"), install_);
+    command_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    copyCommand_ = makeButton(QStringLiteral("syncCopyCommand"), tr("Copy"), install_);
+    checkAgain_ = makeButton(QStringLiteral("syncCheckAgain"), tr("Check again"), install_);
+    installLayout->addWidget(command_, 1);
+    installLayout->addWidget(copyCommand_);
+    installLayout->addWidget(checkAgain_);
     auto *toSortLine = new QWidget(preview);
     auto *toSortLayout = new QHBoxLayout(toSortLine);
     toSortLayout->setContentsMargins(0, 0, 0, 0);
@@ -222,6 +272,10 @@ void SyncWindow::buildPages(QStackedWidget *pages)
     previewLayout->addWidget(after_);
     previewLayout->addWidget(noSpace_);
     previewLayout->addWidget(mirror_);
+    previewLayout->addWidget(saveSpace_);
+    previewLayout->addWidget(spaceNeedsFfmpeg_);
+    previewLayout->addWidget(needFfmpeg_);
+    previewLayout->addWidget(install_);
     previewLayout->addWidget(eject_);
     previewLayout->addWidget(toSortLine);
     previewLayout->addStretch(1);
@@ -384,17 +438,29 @@ void SyncWindow::refresh()
     const QString mount = manager_.mountPointOf(port_);
     const bool mirror = mirror_->isChecked();
     const sync::PlaylistSources playlists = manager_.playlistSources(port_);
-    QThread *thread = QThread::create([this, generation, root, mount, mirror, playlists] {
-        const sync::SyncPlan plan = sync::planWithPlaylists(
-            sync::listLibrary(root), sync::listIpod(mount), mirror, playlists);
-        QMetaObject::invokeMethod(
-            this,
-            [this, generation, plan] {
-                if (generation == generation_ && page_ == Page::Comparing)
-                    showPlan(plan);
-            },
-            Qt::QueuedConnection);
-    });
+    converterFound_ = manager_.converter().found();
+    const sync::SourceOptions options{saveSpace_->isChecked() && converterFound_, converterFound_};
+    const QString convertFolder = manager_.convertFolder();
+    // A run writes the index of the cache itself.
+    const bool keepProbes = !manager_.running();
+    QThread *thread = QThread::create(
+        [this, generation, root, mount, mirror, playlists, options, convertFolder, keepProbes] {
+            sync::SyncListing library = sync::listLibrary(root);
+            sync::ConvertCache cache(convertFolder);
+            cache.load();
+            sync::applyConversion(library, root, cache, options);
+            if (keepProbes)
+                cache.save();
+            const sync::SyncPlan plan =
+                sync::planWithPlaylists(library, sync::listIpod(mount), mirror, playlists);
+            QMetaObject::invokeMethod(
+                this,
+                [this, generation, plan] {
+                    if (generation == generation_ && page_ == Page::Comparing)
+                        showPlan(plan);
+                },
+                Qt::QueuedConnection);
+        });
     thread->setParent(this);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
@@ -406,6 +472,7 @@ void SyncWindow::showPlan(const sync::SyncPlan &plan)
     planned_ = true;
     fillRows();
     fillSpace();
+    fillConverter();
     const int inbox = manager_.library().inboxCount();
     toSortText_->setText(inbox == 1
                              ? tr("1 file waits in To sort. It is not sent.")
@@ -435,10 +502,17 @@ void SyncWindow::fillRows()
         if (!shown && row.list)
             row.list->setVisible(false);
     };
+    const auto sized = [](const QList<sync::PlannedFile> &list, qint64 size) {
+        const bool estimate =
+            std::any_of(list.begin(), list.end(), [](const auto &file) { return file.estimated; });
+        return estimate ? tr("about %1").arg(sizeText(size)) : sizeText(size);
+    };
     setRow(copyRow_, !plan_.copies.isEmpty(),
-           files(plan_.copies.size()) + QStringLiteral(", ") + sizeText(copySize));
+           files(plan_.copies.size()) + QStringLiteral(", ") + sized(plan_.copies, copySize));
     setRow(replaceRow_, !plan_.replaces.isEmpty(),
-           files(plan_.replaces.size()) + QStringLiteral(", ") + sizeText(replaceSize));
+           files(plan_.replaces.size()) + QStringLiteral(", ") +
+               sized(plan_.replaces, replaceSize));
+    setRow(convertRow_, plan_.toConvert() > 0, files(plan_.toConvert()));
     setRow(removeRow_, !plan_.removals.isEmpty(), files(plan_.removedFiles()));
     setRow(skippedRow_, !plan_.skipped.isEmpty(), files(plan_.skipped.size()));
     setRow(sameRow_, true, files(plan_.same));
@@ -472,6 +546,12 @@ void SyncWindow::fillRows()
             break;
         case sync::SkipReason::Unreadable:
             reason = tr("Folder that cannot be read");
+            break;
+        case sync::SkipReason::ConvertClash:
+            reason = tr("Same name as another file once converted");
+            break;
+        case sync::SkipReason::NoConverter:
+            reason = tr("Needs ffmpeg to be converted");
             break;
         }
         skippedRow_.list->addItem(skip.path + QStringLiteral(": ") + reason);
@@ -510,15 +590,50 @@ void SyncWindow::fillSpace()
         return;
     const qint64 cluster = space.cluster > 0 ? space.cluster : sync::kClusterDefault;
     const sync::SpaceCheck check = sync::checkSpace(plan_, space.free, cluster);
-    after_->setText(
-        tr("After the sync: %1 free of %2")
-            .arg(sizeText(std::max<qint64>(0, space.free - check.needed)), sizeText(space.total)));
+    QString left = sizeText(std::max<qint64>(0, space.free - check.needed));
+    if (plan_.hasEstimate())
+        left = tr("about %1").arg(left);
+    after_->setText(tr("After the sync: %1 free of %2").arg(left, sizeText(space.total)));
     if (!check.fits) {
         noSpace_->setText(
             tr("Not enough space on the iPod: %1 more is needed.").arg(sizeText(check.missing)));
         noSpace_->setVisible(true);
         sync_->setEnabled(false);
     }
+}
+
+// Section 17.7: what is said when ffmpeg is missing.
+void SyncWindow::fillConverter()
+{
+    const int needed = plan_.skippedCount(sync::SkipReason::NoConverter);
+    const bool boxWithout = saveSpace_->isChecked() && !converterFound_;
+    const bool show = needed > 0 || boxWithout;
+    spaceNeedsFfmpeg_->setVisible(boxWithout);
+    needFfmpeg_->setVisible(show);
+    install_->setVisible(show);
+    if (boxWithout)
+        sync_->setEnabled(false);
+    if (!show)
+        return;
+    const QString command = ffmpegCommand();
+    QStringList lines;
+    if (needed > 0)
+        lines << (needed == 1
+                      ? tr("1 file needs ffmpeg to be converted. It is not sent.")
+                      : tr("%1 files need ffmpeg to be converted. They are not sent.").arg(needed));
+    if (command.isEmpty())
+        lines << tr("Install ffmpeg with the package manager of your system.");
+    needFfmpeg_->setText(lines.join(QLatin1Char('\n')));
+    needFfmpeg_->setVisible(!lines.isEmpty());
+    command_->setText(command);
+    command_->setVisible(!command.isEmpty());
+    copyCommand_->setVisible(!command.isEmpty());
+}
+
+void SyncWindow::checkAgain()
+{
+    manager_.converter(true);
+    refresh();
 }
 
 void SyncWindow::onSyncClicked()
@@ -554,6 +669,7 @@ void SyncWindow::onSyncClicked()
 void SyncWindow::startRun()
 {
     copyingStarted_ = false;
+    convertingStarted_ = false;
     bar_->setValue(0);
     phase_->setText(tr("Cleaning the iPod"));
     counts_->clear();
@@ -577,6 +693,9 @@ void SyncWindow::onProgress(const QString &port, const sync::SyncProgress &progr
     case sync::SyncPhase::Planning:
         phase_->setText(tr("Comparing your library with the iPod..."));
         break;
+    case sync::SyncPhase::Converting:
+        phase_->setText(tr("Converting for the iPod"));
+        break;
     case sync::SyncPhase::Cleaning:
         phase_->setText(tr("Cleaning the iPod"));
         break;
@@ -598,8 +717,19 @@ void SyncWindow::onProgress(const QString &port, const sync::SyncProgress &progr
     const double total = progress.bytesTotal > 0 ? progress.bytesTotal : progress.filesTotal;
     const double done = progress.bytesTotal > 0 ? progress.bytesDone : progress.filesDone;
     bar_->setValue(total > 0 ? static_cast<int>(1000.0 * std::min(1.0, done / total)) : 0);
-    counts_->setVisible(copying);
-    timeLeft_->setVisible(copying);
+    // The conversions are counted in files, and so is their time left.
+    const bool converting = progress.phase == sync::SyncPhase::Converting;
+    if (converting && !convertingStarted_) {
+        convertingStarted_ = true;
+        converting_.start();
+    }
+    counts_->setVisible(copying || converting);
+    timeLeft_->setVisible(copying || converting);
+    if (converting) {
+        counts_->setText(tr("%1 of %2 files").arg(progress.filesDone).arg(progress.filesTotal));
+        timeLeft_->setText(
+            timeLeftText(converting_.elapsed(), progress.filesDone, progress.filesTotal));
+    }
     if (copying) {
         counts_->setText(tr("%1 of %2 files, %3 of %4")
                              .arg(progress.filesDone)
@@ -672,6 +802,8 @@ void SyncWindow::showEnd(const sync::SyncResult &result)
     endFirst_->setText(first);
 
     QStringList counts;
+    if (result.converted > 0)
+        counts << tr("%1 converted").arg(result.converted);
     if (result.copied > 0)
         counts << tr("%1 copied").arg(result.copied);
     if (result.replaced > 0)
@@ -686,7 +818,11 @@ void SyncWindow::showEnd(const sync::SyncResult &result)
     endFailures_->clear();
     for (const sync::FailedFile &failure : result.failures) {
         QString step;
-        if (failure.step == QLatin1String("read"))
+        if (failure.step == QLatin1String("convert"))
+            step = tr("Could not convert the file") + QStringLiteral(" (") +
+                   (failure.error == QLatin1String("Timed out") ? tr("Timed out") : failure.error) +
+                   QLatin1Char(')');
+        else if (failure.step == QLatin1String("read"))
             step = tr("Could not read the file");
         else if (failure.step == QLatin1String("write"))
             step = tr("Could not write to the iPod");
