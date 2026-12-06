@@ -30,6 +30,15 @@ target_link_libraries(tst_home PRIVATE tacetos_ui Qt6::Test)
 add_test(NAME tst_home COMMAND tst_home)
 set_tests_properties(tst_home PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The colour of the drawing on the card, with the models of models.toml and fake serial numbers.
+qt_add_executable(tst_cardcolour tst_cardcolour.cpp)
+target_link_libraries(tst_cardcolour PRIVATE tacetos_ui Qt6::Test)
+target_compile_definitions(tst_cardcolour PRIVATE
+    TACETOS_MODELS_TOML="${PROJECT_SOURCE_DIR}/models/models.toml")
+
+add_test(NAME tst_cardcolour COMMAND tst_cardcolour)
+set_tests_properties(tst_cardcolour PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The home screen wired to the device code, with a fake source, clock and disk actions.
 qt_add_executable(tst_home_wiring tst_home_wiring.cpp)
 target_link_libraries(tst_home_wiring PRIVATE tacetos_ui Qt6::Test)
@@ -195,3 +204,10 @@ target_link_libraries(tst_findscreens PRIVATE tacetos_ui Qt6::Test)
 
 add_test(NAME tst_findscreens COMMAND tst_findscreens)
 set_tests_properties(tst_findscreens PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The summary line, the space by type and the order of the buttons of the card (home-screen.md 11.2).
+qt_add_executable(tst_cardspace tst_cardspace.cpp)
+target_link_libraries(tst_cardspace PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_cardspace COMMAND tst_cardspace)
+set_tests_properties(tst_cardspace PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

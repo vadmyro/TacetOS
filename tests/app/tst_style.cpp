@@ -44,6 +44,7 @@ private slots:
     void applySwitchesTheWindowColour();
     void unknownSchemeIsLight();
     void contrastLight();
+    void spaceColoursReach3to1();
     void contrastDark();
     void styleSheetUsesOnlyPaletteColours();
     void missingFontFile();
@@ -126,6 +127,20 @@ void TestStyle::checkContrast(const Palette &p)
     }
 }
 
+void TestStyle::spaceColoursReach3to1()
+{
+    // Section 7: the coloured parts of the space bar reach 3:1 against the card.
+    for (const Palette &p : {Palette::light(), Palette::dark()}) {
+        for (const QColor &part : {p.accent, p.spacePhotos, p.spaceOther})
+            QVERIFY2(contrast(part, p.card) >= 3.0, qPrintable(part.name()));
+        // Read by the bar through the palette of the app.
+        QCOMPARE(p.toQPalette().color(QPalette::Link), p.spacePhotos);
+        QCOMPARE(p.toQPalette().color(QPalette::LinkVisited), p.spaceOther);
+    }
+    QCOMPARE(Palette::light().spacePhotos, QColor("#2F7D8C"));
+    QCOMPARE(Palette::dark().spaceOther, QColor("#7A7F88"));
+}
+
 void TestStyle::contrastLight()
 {
     checkContrast(Palette::light());
@@ -139,8 +154,9 @@ void TestStyle::contrastDark()
 void TestStyle::styleSheetUsesOnlyPaletteColours()
 {
     for (const Palette &p : {Palette::light(), Palette::dark()}) {
-        const QList<QColor> roles = {p.window, p.card,   p.text,   p.textSecondary, p.border,
-                                     p.accent, p.danger, p.button, p.buttonText,    p.buttonHover};
+        const QList<QColor> roles = {p.window,     p.card,        p.text,        p.textSecondary,
+                                     p.border,     p.accent,      p.danger,      p.button,
+                                     p.buttonText, p.buttonHover, p.spacePhotos, p.spaceOther};
         QStringList allowed;
         for (const QColor &c : roles)
             allowed << c.name();

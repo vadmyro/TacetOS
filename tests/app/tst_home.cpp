@@ -241,7 +241,7 @@ void TestHome::busyCard()
     QVERIFY(!card.openButton()->isEnabled());
     QVERIFY(card.findChild<QProgressBar *>("busyBar")->isVisibleTo(&card));
     QCOMPARE(card.findChild<QProgressBar *>("busyBar")->maximum(), 0);
-    QVERIFY(!card.findChild<QProgressBar *>("spaceBar")->isVisibleTo(&card));
+    QVERIFY(!card.findChild<SpaceBar *>("spaceBar")->isVisibleTo(&card));
     QCOMPARE(card.findChild<QLabel *>("ipodState")->text(),
              QStringLiteral("Getting the iPod ready to unplug..."));
 
@@ -250,7 +250,7 @@ void TestHome::busyCard()
     card.setEntry(entry, models(), kHost);
     QVERIFY(card.ejectButton()->isEnabled());
     QVERIFY(!card.findChild<QProgressBar *>("busyBar")->isVisibleTo(&card));
-    QVERIFY(card.findChild<QProgressBar *>("spaceBar")->isVisibleTo(&card));
+    QVERIFY(card.findChild<SpaceBar *>("spaceBar")->isVisibleTo(&card));
 }
 
 void TestHome::spaceLabel()
@@ -261,12 +261,11 @@ void TestHome::spaceLabel()
     IpodCard card;
     card.setEntry(entryOf(QStringLiteral("1-2"), ScreenKind::Ready, ipod), models(), kHost);
     QCOMPARE(card.findChild<QLabel *>("spaceLabel")->text(),
-             QStringLiteral("84.2 GB used of 119.2 GB, 35.0 GB free"));
+             QStringLiteral("84.2 GB used of 119.2 GB"));
     QVERIFY(card.findChild<QLabel *>("spaceLabel")->isVisibleTo(&card));
-    auto *bar = card.findChild<QProgressBar *>("spaceBar");
+    auto *bar = card.findChild<SpaceBar *>("spaceBar");
     QVERIFY(bar->isVisibleTo(&card));
-    QCOMPARE(bar->value(), 706);
-    QCOMPARE(bar->maximum(), 1000);
+    QCOMPARE(bar->usedPermille(), 706);
 }
 
 void TestHome::spaceHidden_data()
@@ -291,7 +290,7 @@ void TestHome::spaceHidden()
         ipod.volume = VolumeInfo{mountPoint, QStringLiteral("vfat"), {}, total, total / 2};
     IpodCard card;
     card.setEntry(entryOf(QStringLiteral("1-2"), ScreenKind::Ready, ipod), models(), kHost);
-    QVERIFY(!card.findChild<QProgressBar *>("spaceBar")->isVisibleTo(&card));
+    QVERIFY(!card.findChild<SpaceBar *>("spaceBar")->isVisibleTo(&card));
     QVERIFY(!card.findChild<QLabel *>("spaceLabel")->isVisibleTo(&card));
 }
 
@@ -392,7 +391,7 @@ void TestHome::releasedCardKeepsTheName()
              QStringLiteral("You can unplug the iPod now."));
     QVERIFY(!card.findChild<QLabel *>("ipodFirmware")->isVisibleTo(&card));
     QVERIFY(!card.findChild<QLabel *>("spaceLabel")->isVisibleTo(&card));
-    QVERIFY(!card.findChild<QProgressBar *>("spaceBar")->isVisibleTo(&card));
+    QVERIFY(!card.findChild<SpaceBar *>("spaceBar")->isVisibleTo(&card));
 }
 
 void TestHome::accessibleNames()
