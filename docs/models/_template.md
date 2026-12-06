@@ -29,6 +29,10 @@
 | Disk Mode | `<vendor:product>` | <how to enter it on this model> |
 | DFU | `<vendor:product>` | <how to enter it, or "not available"> |
 
+## Colours
+
+<One row per `[model.colour.<key>]` of `models/models.toml`: the colour name, the Apple model numbers and the serial number endings. Mark an entry "one source" when it is in an `*_unconfirmed` list.>
+
 ## Installing TacetOS
 
 <The steps in order, for this model only. Say which mode the iPod must be in and what the app does at each step. State plainly whether the install is dual boot, and how to get back to the original firmware.>

@@ -29,6 +29,17 @@ It has a click wheel under a 2.5 inch colour screen, an aluminium front face and
 
 The Disk Mode id is the one fact here with a single source, see "Sources".
 
+## Colours
+
+The colours Apple sold this model in, with the Apple model numbers and the last three characters of the serial number of each. The model number is printed on the back, the serial number is under it. The app uses the ending of the serial number to draw the iPod in its colour.
+
+| Colour | Model numbers | Serial number endings |
+|---|---|---|
+| Black | B147, B150, B565, C297 | 2C7, 9ZU, YMV, YMX |
+| Silver | B029, B145, B562, C293 | 2C5, 9ZS, Y5N, YMU |
+
+Two sources agree on every entry that is not marked "one source". The drawing colours of the front and the wheel are chosen by TacetOS from the name of the finish.
+
 ## Installing TacetOS
 
 1. Connect the iPod and let the app detect it.
@@ -54,6 +65,8 @@ None known. Not tested on real hardware.
 - `fw-manual`: Manual pages of the firmware base: platform page per model and install chapter. manual/platform/<target>.tex and the install chapters in the firmware base (see firmware/base.lock). Checked 2026-11-08.
 - `installer-devices`: Device list of the graphical installer shipped with the firmware base. utils/ folder of the firmware base (see firmware/base.lock). Checked 2026-11-08.
 - `dfu-pid-table`: Table of known DFU product ids in the DFU tool shipped with the firmware base. utils/ folder of the firmware base (see firmware/base.lock). Checked 2026-11-08.
+- `libgpod-serials`: The libgpod file again, for the list of serial number endings and the finish of each model number (facts only, nothing copied). https://github.com/hyperair/libgpod/blob/master/src/itdb_device.c. Checked 2026-12-06.
+- `ipod-registry`: Device catalog of the iOpenPod project, for the finish of each model number and its list of serial number endings (facts only, nothing copied). https://github.com/TheRealSavi/iOpenPod/blob/main/src/device_registry/data/catalog.py. Checked 2026-12-06.
 
 Facts still in `to_verify`:
 

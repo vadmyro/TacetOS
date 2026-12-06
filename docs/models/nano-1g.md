@@ -27,6 +27,17 @@ It is a very thin player with a click wheel and a small colour screen, with a wh
 | Disk Mode | `05ac:120a` | Same id as normal. How to enter it on this model will be written after a test on real hardware |
 | DFU | not available | This model has no DFU mode for the install |
 
+## Colours
+
+The colours Apple sold this model in, with the Apple model numbers and the last three characters of the serial number of each. The model number is printed on the back, the serial number is under it. The app uses the ending of the serial number to draw the iPod in its colour.
+
+| Colour | Model numbers | Serial number endings |
+|---|---|---|
+| White | A004, A005, A350 | SZB, SZC, SZT, SZV, SZW, UNA, UNB, TUZ (one source), TV0 (one source), UYN (one source) |
+| Black | A099, A107, A352 | TJT, TJU, TK2, TK3, UPR, UPS, TUY (one source), TV1 (one source), UYP (one source) |
+
+Two sources agree on every entry that is not marked "one source". The drawing colours of the front and the wheel are chosen by TacetOS from the name of the finish.
+
 ## Installing TacetOS
 
 1. Connect the iPod in Disk Mode and let the app detect it.
@@ -50,8 +61,11 @@ None known. Not tested on real hardware. The firmware header notes that disk DMA
 - `fw-config`: Device configuration header of the firmware base, one per target. firmware/export/config/<target>.h in the firmware base (see firmware/base.lock). Checked 2026-11-08.
 - `fw-manual`: Manual pages of the firmware base: platform page per model and install chapter. manual/platform/<target>.tex and the install chapters in the firmware base (see firmware/base.lock). Checked 2026-11-08.
 - `installer-devices`: Device list of the graphical installer shipped with the firmware base. utils/ folder of the firmware base (see firmware/base.lock). Checked 2026-11-08.
+- `libgpod-serials`: The libgpod file again, for the list of serial number endings and the finish of each model number (facts only, nothing copied). https://github.com/hyperair/libgpod/blob/master/src/itdb_device.c. Checked 2026-12-06.
+- `ipod-registry`: Device catalog of the iOpenPod project, for the finish of each model number and its list of serial number endings (facts only, nothing copied). https://github.com/TheRealSavi/iOpenPod/blob/main/src/device_registry/data/catalog.py. Checked 2026-12-06.
 
 Facts still in `to_verify`:
 
 - `usb_disk_mode`: the id database lists one id for the model, so Disk Mode is assumed to share it. Needs a real iPod in Disk Mode.
 - `storage`: the capacities come from general knowledge. Needs Apple's specification sheets.
+- `serial_suffixes`: some endings are in one source only (marked in "Colours"). Needs a check on a real iPod of each, or a second source.
