@@ -12,7 +12,7 @@ One flat drawing per iPod model, shown on the home screen. They are **stylised, 
 
 - Same style for all: soft rounded outline, a screen, a wheel and a centre button. Flat colours, no gradient, no shadow.
 - The `viewBox` always starts at `0 0` and is **200 high**. The width follows the model (120 for the full-size line, 111 for the Mini, 90 for the Nano).
-- Colour of the most common face: white, black for the Video, silver for the Classic and the Minis.
+- Every drawing is stored in a neutral light grey. The element with the id `face` is the front of the body, and the group with the id `wheel` is the wheel and its centre button (the circles inside have no `fill` of their own, they take the one of the group). The app replaces the `fill` of these two ids with the colour of the iPod (`models.toml`), and nothing else. `generic.svg` is never recoloured.
 - The screen is pale for a monochrome display and blue for a colour one.
 - The 1st and 2nd generation wheel has notches and four buttons around it (it turns). The 3rd generation has four buttons in a row above the wheel. The others have a click wheel with four dots.
 - No text, no picture, no logo, and no part of a photo or of a drawing made by someone else.
