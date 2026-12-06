@@ -5,6 +5,7 @@
 
 #include "syncconstants.h"
 
+#include <QFile>
 #include <QHash>
 #include <QSet>
 #include <algorithm>
@@ -91,6 +92,13 @@ QList<SyncEntry> sorted(const QList<SyncEntry> &entries)
     return list;
 }
 
+qint64 roundUp(qint64 size, qint64 cluster)
+{
+    return size <= 0 ? 0 : (size + cluster - 1) / cluster * cluster;
+}
+
+} // namespace
+
 // Section 4.2.
 bool sameTime(qint64 a, qint64 b)
 {
@@ -104,13 +112,6 @@ bool sameTime(qint64 a, qint64 b)
     const qint64 rest = diff - hours * hour;
     return (rest < 0 ? -rest : rest) <= kTimeSlackMs;
 }
-
-qint64 roundUp(qint64 size, qint64 cluster)
-{
-    return size <= 0 ? 0 : (size + cluster - 1) / cluster * cluster;
-}
-
-} // namespace
 
 QString skipReasonName(SkipReason reason)
 {
@@ -127,6 +128,10 @@ QString skipReasonName(SkipReason reason)
         return QStringLiteral("link");
     case SkipReason::Unreadable:
         return QStringLiteral("unreadable");
+    case SkipReason::ConvertClash:
+        return QStringLiteral("convert-clash");
+    case SkipReason::NoConverter:
+        return QStringLiteral("no-converter");
     }
     return QStringLiteral("unreadable");
 }
@@ -134,7 +139,10 @@ QString skipReasonName(SkipReason reason)
 bool PlannedFile::operator==(const PlannedFile &other) const
 {
     return path == other.path && sourcePath == other.sourcePath && size == other.size &&
-           modified == other.modified && oldPath == other.oldPath && oldSize == other.oldSize;
+           modified == other.modified && oldPath == other.oldPath && oldSize == other.oldSize &&
+           oldModified == other.oldModified && key == other.key &&
+           libraryPath == other.libraryPath && cached == other.cached &&
+           estimated == other.estimated;
 }
 
 bool PlannedRename::operator==(const PlannedRename &other) const
@@ -184,6 +192,27 @@ int SyncPlan::skippedCount(SkipReason reason) const
     return count;
 }
 
+int SyncPlan::toConvert() const
+{
+    int count = 0;
+    for (const QList<PlannedFile> &list : {copies, replaces}) {
+        for (const PlannedFile &file : list)
+            count += !file.key.isEmpty() && !file.cached;
+    }
+    return count;
+}
+
+bool SyncPlan::hasEstimate() const
+{
+    for (const QList<PlannedFile> &list : {copies, replaces}) {
+        for (const PlannedFile &file : list) {
+            if (file.estimated)
+                return true;
+        }
+    }
+    return false;
+}
+
 int SyncPlan::removedFiles() const
 {
     int count = 0;
@@ -193,6 +222,26 @@ int SyncPlan::removedFiles() const
     }
     return count;
 }
+
+namespace {
+
+PlannedFile planned(const SyncEntry &entry)
+{
+    PlannedFile file;
+    file.path = entry.path;
+    file.sourcePath = entry.sourcePath;
+    file.size = entry.size;
+    file.modified = entry.modified;
+    file.key = entry.convertKey;
+    file.libraryPath = entry.libraryPath;
+    if (!file.key.isEmpty()) {
+        file.cached = QFile::exists(entry.sourcePath);
+        file.estimated = !entry.sizeKnown;
+    }
+    return file;
+}
+
+} // namespace
 
 SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirror)
 {
@@ -261,6 +310,16 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
             if (entry.isFolder)
                 skippedFolders.insert(key);
         };
+        // The file that wins has the same iPod name: this one does not take it.
+        if (entry.convertClash) {
+            plan.skipped.append({entry.libraryPath, SkipReason::ConvertClash});
+            continue;
+        }
+        // Not sent, and its copy of an earlier sync is not removed (it stays in `libByKey`).
+        if (entry.noConverter) {
+            plan.skipped.append({entry.libraryPath, SkipReason::NoConverter});
+            continue;
+        }
         if (badName(name)) {
             skip(SkipReason::BadName);
             continue;
@@ -286,8 +345,7 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
             if (entry.isFolder) {
                 plan.folders.append(entry.path);
             } else {
-                plan.copies.append(
-                    {entry.path, entry.sourcePath, entry.size, entry.modified, {}, 0});
+                plan.copies.append(planned(entry));
                 plan.bytesToSend += entry.size;
             }
             continue;
@@ -296,13 +354,20 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
         if (entry.isFolder)
             continue;
         const SyncEntry &old = ipodEntries.at(match);
-        if (old.size == entry.size && sameTime(old.modified, entry.modified)) {
+        // The size of a copy never made is not known: the times alone decide (section 17.4).
+        if ((!entry.sizeKnown || old.size == entry.size) &&
+            sameTime(old.modified, entry.modified)) {
             ++plan.same;
+            if (!entry.convertKey.isEmpty())
+                plan.sameKeys.append(entry.convertKey);
             continue;
         }
         const QString oldName = caseLeftover.contains(match) ? name : entryName(old.path);
-        plan.replaces.append({entry.path, entry.sourcePath, entry.size, entry.modified,
-                              joinPath(parentPath(entry.path), oldName), old.size});
+        PlannedFile file = planned(entry);
+        file.oldPath = joinPath(parentPath(entry.path), oldName);
+        file.oldSize = old.size;
+        file.oldModified = old.modified;
+        plan.replaces.append(file);
         plan.bytesToSend += entry.size;
         if (!caseLeftover.contains(match))
             replacedKeys.insert(key);
@@ -457,13 +522,19 @@ SyncPlan planWithPlaylists(const SyncListing &library, const SyncListing &ipod, 
     // The tracks the sync sends: every file of the library side that is not skipped.
     QSet<QString> skipped;
     const SyncPlan first = planSync(library, ipod, mirror);
-    for (const PlannedSkip &skip : first.skipped)
-        skipped.insert(foldKey(skip.path));
+    for (const PlannedSkip &skip : first.skipped) {
+        // Those two are told by their entry: the name of a clash is the one of the winner.
+        if (skip.reason != SkipReason::ConvertClash && skip.reason != SkipReason::NoConverter)
+            skipped.insert(foldKey(skip.path));
+    }
     QHash<QString, QString> ipodPaths;
     for (const SyncEntry &entry : library.entries) {
         const QString key = foldKey(entry.path);
-        if (!entry.isFolder && !skipped.contains(key) && !isUnder(key, skipped))
-            ipodPaths.insert(entry.path, entry.path);
+        // The playlists name the tracks as the library does, and use the iPod names.
+        if (!entry.isFolder && !entry.convertClash && !entry.noConverter &&
+            !skipped.contains(key) && !isUnder(key, skipped))
+            ipodPaths.insert(entry.libraryPath.isEmpty() ? entry.path : entry.libraryPath,
+                             entry.path);
     }
 
     QStringList taken;
@@ -581,12 +652,35 @@ QString planLogText(const SyncPlan &plan, bool mirror)
         .arg(mirror ? QStringLiteral("on") : QStringLiteral("off"));
 }
 
+QString convertLogText(const SyncPlan &plan)
+{
+    int toConvert = 0, cached = 0;
+    qint64 estimated = 0;
+    bool any = !plan.sameKeys.isEmpty();
+    for (const QList<PlannedFile> &list : {plan.copies, plan.replaces}) {
+        for (const PlannedFile &file : list) {
+            if (file.key.isEmpty())
+                continue;
+            any = true;
+            file.cached ? ++cached : ++toConvert;
+            if (file.estimated)
+                estimated += file.size;
+        }
+    }
+    if (!any)
+        return {};
+    return QStringLiteral("convert: %1 to convert, %2 in cache, %3 bytes estimated")
+        .arg(toConvert)
+        .arg(cached)
+        .arg(estimated);
+}
+
 QString skippedLogText(const SyncPlan &plan)
 {
     QStringList parts;
-    for (const SkipReason reason :
-         {SkipReason::TooBig, SkipReason::BadName, SkipReason::NameClash, SkipReason::TypeClash,
-          SkipReason::Link, SkipReason::Unreadable}) {
+    for (const SkipReason reason : {SkipReason::TooBig, SkipReason::BadName, SkipReason::NameClash,
+                                    SkipReason::TypeClash, SkipReason::Link, SkipReason::Unreadable,
+                                    SkipReason::ConvertClash, SkipReason::NoConverter}) {
         const int count = plan.skippedCount(reason);
         if (count > 0)
             parts.append(QStringLiteral("%1 %2").arg(count).arg(skipReasonName(reason)));

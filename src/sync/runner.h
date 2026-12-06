@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "converter.h"
 #include "libraryconstants.h"
 #include "plan.h"
 #include "syncconstants.h"
@@ -26,13 +27,14 @@ namespace tacetos::sync {
 // Section 6.3.
 enum class SyncPhase {
     Planning,
+    Converting, // section 17.8: nothing is written on the iPod
     Cleaning,
     Copying,
     Database,
     Eject,
 };
 
-// `planning`, `cleaning`, `copying`, `database`, `eject`.
+// `planning`, `converting`, `cleaning`, `copying`, `database`, `eject`.
 QString syncPhaseName(SyncPhase phase);
 
 struct SyncProgress
@@ -60,8 +62,8 @@ enum class SyncOutcome {
 // `done`, `done-with-errors`, `stopped`, `device-gone`, `full`, `too-many-errors`, `refused`.
 QString syncOutcomeName(SyncOutcome outcome);
 
-// Section 6.5: one file that failed, with its step (`read`, `write`, `time`, `remove`,
-// `rename`, `size`) and the error of the system.
+// Section 6.5: one file that failed, with its step (`convert`, `read`, `write`, `time`,
+// `remove`, `rename`, `size`) and the error of the system.
 struct FailedFile
 {
     QString path;
@@ -75,6 +77,7 @@ struct SyncResult
     // For `Refused`: `plan-changed`, `no-space`, `library-unavailable`, `ipod-not-ready`.
     QString reason;
     qint64 missing = 0; // `no-space`: the bytes that are missing
+    int converted = 0;
     int copied = 0;
     int replaced = 0;
     int renamed = 0;
@@ -113,6 +116,8 @@ struct SyncHooks
     // Called in the worker thread at the start of each step of section 6.1: `leftovers`,
     // `removals`, `renames`, `folders`, `copies`, `database`.
     std::function<void(const QString &step)> step;
+    // The size the cache of converted copies is brought back to.
+    qint64 cacheMax = kConvertCacheMax;
     // Called before each write of a chunk with its number in the run (from 1). A text that is
     // not empty makes that write fail with it as the error of the system.
     std::function<QString(int)> failWrite;
@@ -128,6 +133,10 @@ struct SyncRequest
     // The playlists of the run (playlists.md section 7.4); none when `playlistStaging` is empty.
     QString cacheFile;
     QString playlistStaging;
+    // The conversion (section 17); none when `convertFolder`, the cache, is empty.
+    QString convertFolder;
+    Converter converter;
+    bool saveSpace = false;
     // The plan the user was shown. When it is set, the run is refused with `plan-changed` if
     // the removals of the new plan are not the same ones (section 7.3).
     std::optional<SyncPlan> shown;

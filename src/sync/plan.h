@@ -22,9 +22,12 @@ enum class SkipReason {
     TypeClash,
     Link,
     Unreadable,
+    ConvertClash,
+    NoConverter,
 };
 
-// `too-big`, `bad-name`, `name-clash`, `type-clash`, `link`, `unreadable`.
+// `too-big`, `bad-name`, `name-clash`, `type-clash`, `link`, `unreadable`, `convert-clash`,
+// `no-converter`.
 QString skipReasonName(SkipReason reason);
 
 // A file to send. `path` is the name it gets on the iPod, after the renames of the plan.
@@ -38,6 +41,13 @@ struct PlannedFile
     // the letter case of its own name), and its size.
     QString oldPath;
     qint64 oldSize = 0;
+    qint64 oldModified = 0;
+    // A converted copy (section 17.4): its key, empty for a file sent as it is, and the name
+    // of the original in the library.
+    QString key;
+    QString libraryPath;
+    bool cached = false;    // the copy is in the cache: nothing to convert
+    bool estimated = false; // `size` is an estimate
 
     bool operator==(const PlannedFile &other) const;
 };
@@ -95,6 +105,7 @@ struct SyncPlan
     QList<PlannedLeftover> leftovers;
     QList<PlannedSkip> skipped;
     int same = 0;
+    QStringList sameKeys; // the converted copies found the same (section 17.6)
     // The playlists (playlists.md section 7). `playlistsError` is set when they could not be
     // staged: the plan is then refused and holds nothing else.
     QString playlistsError;
@@ -109,7 +120,12 @@ struct SyncPlan
     bool isEmpty() const;
     int skippedCount(SkipReason reason) const;
     int removedFiles() const;
+    int toConvert() const; // the files to send whose copy is not in the cache
+    bool hasEstimate() const;
 };
+
+// Section 4.2: the same time, with the slack and the whole hours.
+bool sameTime(qint64 a, qint64 b);
 
 // Section 4: `library` and `ipod` are the two sides, `mirror` the choice of section 7.2.
 SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirror);
@@ -147,6 +163,8 @@ bool sameRemovals(const SyncPlan &a, const SyncPlan &b);
 
 // Section 13: the journal lines of a plan. No name of a file or a folder, only counts.
 QString planLogText(const SyncPlan &plan, bool mirror);
+// The journal line of the conversion, empty when no source of the plan is converted.
+QString convertLogText(const SyncPlan &plan);
 // The warning about the skipped entries, empty when nothing was skipped.
 QString skippedLogText(const SyncPlan &plan);
 

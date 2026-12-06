@@ -28,6 +28,13 @@ struct SyncEntry
     // iPod side: a playlist directly in `Playlists/` that the app wrote (it has the mark,
     // playlists.md section 7.4).
     bool appMade = false;
+    // Library side, a file to convert (section 17.4). `path` and `size` are then those of the
+    // copy, `libraryPath` the name in the library. All empty for a file sent as it is.
+    QString convertKey;
+    QString libraryPath;
+    bool sizeKnown = true; // false: `size` is an estimate
+    bool convertClash = false;
+    bool noConverter = false;
 
     bool operator==(const SyncEntry &other) const;
 };

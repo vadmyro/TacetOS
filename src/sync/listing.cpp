@@ -167,7 +167,10 @@ bool SyncEntry::operator==(const SyncEntry &other) const
 {
     return path == other.path && isFolder == other.isFolder && size == other.size &&
            modified == other.modified && sourcePath == other.sourcePath &&
-           realPath == other.realPath && appMade == other.appMade;
+           realPath == other.realPath && appMade == other.appMade &&
+           convertKey == other.convertKey && libraryPath == other.libraryPath &&
+           sizeKnown == other.sizeKnown && convertClash == other.convertClash &&
+           noConverter == other.noConverter;
 }
 
 int comparePaths(const QString &a, const QString &b)

@@ -2,8 +2,16 @@
 # Copyright (C) 2026 vadmyro
 
 # The sync of the library to an iPod (docs/specs/sync.md section 14): the lists of both
-# sides, the plan, the space check, the run. Qt Core only, no user interface.
+# sides, the plan, the space check, the run. No user interface (Qt Gui only for
+# the covers of the conversion, section 17.5).
 qt_add_library(tacet_sync STATIC
+    convertcache.cpp
+    convertcache.h
+    converter.cpp
+    converter.h
+    convertrule.cpp
+    sources.cpp
+    convertrule.h
     listing.cpp
     listing.h
     plan.cpp
@@ -13,4 +21,4 @@ qt_add_library(tacet_sync STATIC
     syncconstants.h
 )
 target_include_directories(tacet_sync PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(tacet_sync PUBLIC Qt6::Core tacet_library tacet_journal tacet_playlists)
+target_link_libraries(tacet_sync PUBLIC Qt6::Core Qt6::Gui tacet_library tacet_journal tacet_playlists)

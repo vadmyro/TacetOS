@@ -58,4 +58,22 @@ inline constexpr QLatin1String kSettingsGroup("sync");
 inline constexpr QLatin1String kMirrorKey("mirror");
 inline constexpr QLatin1String kEjectKey("eject");
 
+// Section 17.6: a new value converts everything again.
+inline constexpr QLatin1String kConvertProfile("mp3-v2-1");
+
+// Section 17.4: the size of a copy that was never made.
+inline constexpr qint64 kConvertEstimateKbps = 200;
+inline constexpr qint64 kConvertEstimateExtra = 256 * 1024;
+
+// Section 17.5: the longest conversion, and the quality of a cover written again.
+inline constexpr int kConvertTimeoutSeconds = 600;
+inline constexpr int kConvertArtQuality = 90;
+
+// Section 17.8: the files converted at the same time are half of the threads, at most this.
+inline constexpr int kConvertJobsMax = 4;
+
+// Section 17.6: the most the files of the cache take, and its index.
+inline constexpr qint64 kConvertCacheMax = Q_INT64_C(2147483648);
+inline constexpr QLatin1String kConvertIndexName("index.json");
+
 } // namespace tacetos::sync

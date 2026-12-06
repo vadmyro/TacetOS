@@ -4,15 +4,19 @@
 #include "runner.h"
 
 #include "listing.h"
+#include "sources.h"
 
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QMutex>
 #include <QStorageInfo>
 #include <QThread>
 #include <algorithm>
+#include <memory>
+#include <vector>
 
 namespace tacetos::sync {
 
@@ -63,6 +67,7 @@ public:
         result.failed = m_failed;
         result.failures = m_failures;
         result.bytesWritten = m_bytesDone;
+        result.converted = m_converted;
         result.copied = m_copied;
         result.replaced = m_replaced;
         result.renamed = m_renamed;
@@ -92,9 +97,15 @@ private:
     {
         if (!thereNow())
             return refuse(QStringLiteral("ipod-not-ready"));
-        const SyncListing library = listLibrary(m_request.libraryRoot);
+        SyncListing library = listLibrary(m_request.libraryRoot);
         if (!library.readable)
             return refuse(QStringLiteral("library-unavailable"));
+        if (!m_request.convertFolder.isEmpty()) {
+            m_cache = std::make_unique<ConvertCache>(m_request.convertFolder);
+            m_cache->load();
+            m_liveKeys = applyConversion(library, m_request.libraryRoot, *m_cache,
+                                         {m_request.saveSpace, m_request.converter.found()});
+        }
         const SyncListing ipod = listIpod(m_request.mountPoint);
         if (!ipod.readable)
             return refuse(QStringLiteral("ipod-not-ready"));
@@ -110,6 +121,9 @@ private:
         const QString playlists = playlistsLogText(m_plan);
         if (!playlists.isEmpty())
             log(Level::Info, playlists);
+        const QString conversion = convertLogText(m_plan);
+        if (!conversion.isEmpty())
+            log(Level::Info, conversion);
 
         // Section 7.3: nothing is removed that was not shown.
         if (m_request.shown && !sameRemovals(*m_request.shown, m_plan))
@@ -122,6 +136,24 @@ private:
         sendProgress(true);
 
         log(Level::Info, QStringLiteral("sync start"));
+        const SyncResult result = write();
+        cleanCache();
+        return result;
+    }
+
+    // Section 6.1 from step 3: the conversions, then what writes on the iPod.
+    SyncResult write()
+    {
+        if (m_plan.toConvert() > 0) {
+            const SyncOutcome converted = convertAll();
+            if (converted != SyncOutcome::Done)
+                return ended(converted);
+            // The real sizes are known now.
+            const SpaceCheck again = checkSpace(m_plan, freeBytes(), clusterSize());
+            if (!again.fits)
+                return refuse(QStringLiteral("no-space"), again.missing);
+            m_progress = {};
+        }
         m_cleanTotal = m_plan.leftovers.size() + m_plan.removals.size() + m_plan.renames.size() +
                        m_plan.folders.size();
         m_progress.filesTotal = m_cleanTotal;
@@ -154,6 +186,163 @@ private:
         SyncResult result;
         result.outcome = outcome;
         return result;
+    }
+
+    // Section 17.8: `kConvertJobs` files at a time, in the order of the paths. The signals and
+    // the hooks stay in this thread.
+    SyncOutcome convertAll()
+    {
+        step(QStringLiteral("convert"));
+        QList<PlannedFile> todo;
+        for (const QList<PlannedFile> &list : {m_plan.copies, m_plan.replaces}) {
+            for (const PlannedFile &file : list) {
+                if (!file.key.isEmpty() && !file.cached)
+                    todo.append(file);
+            }
+        }
+        std::stable_sort(todo.begin(), todo.end(), [](const PlannedFile &a, const PlannedFile &b) {
+            return pathLess(a.path, b.path);
+        });
+        m_progress.phase = SyncPhase::Converting;
+        m_progress.filesTotal = todo.size();
+        sendProgress(true);
+
+        std::atomic<bool> gone{false};
+        QMutex mutex;
+        QList<QPair<qsizetype, ConvertResult>> ready;
+        std::atomic<qsizetype> next{0};
+        ConvertOptions options;
+        options.stop = [this, &gone] { return m_stop || gone; };
+        const auto job = [&] {
+            for (qsizetype i = next++; i < todo.size() && !options.stop(); i = next++) {
+                const ConvertResult one = convertFile(m_request.converter, m_request.libraryRoot,
+                                                      todo.at(i).libraryPath, *m_cache, options);
+                const QMutexLocker lock(&mutex);
+                ready.append({i, one});
+            }
+        };
+        std::vector<std::unique_ptr<QThread>> threads;
+        for (int i = 0;
+             i < qMin<qsizetype>(qBound(1, QThread::idealThreadCount() / 2, kConvertJobsMax),
+                                 todo.size());
+             ++i) {
+            threads.emplace_back(QThread::create(job));
+            threads.back()->start();
+        }
+
+        QHash<QString, ConvertResult> results; // by library path
+        const auto collect = [&] {
+            QList<QPair<qsizetype, ConvertResult>> taken;
+            {
+                const QMutexLocker lock(&mutex);
+                taken.swap(ready);
+            }
+            for (const auto &[index, one] : std::as_const(taken)) {
+                results.insert(todo.at(index).libraryPath, one);
+                ++m_progress.filesDone;
+                m_progress.current = todo.at(index).path;
+                if (!thereNow())
+                    gone = true;
+                sendProgress(false);
+            }
+        };
+        for (const auto &thread : threads) {
+            while (!thread->wait(50)) {
+                collect();
+                if (!thereNow())
+                    gone = true;
+            }
+        }
+        collect();
+        if (!thereNow())
+            return SyncOutcome::DeviceGone;
+        if (m_stop)
+            return SyncOutcome::Stopped;
+        sendProgress(true);
+        settle(m_plan.copies, results, false);
+        settle(m_plan.replaces, results, true);
+        m_plan.bytesToSend = 0;
+        for (const QList<PlannedFile> &list : {m_plan.copies, m_plan.replaces}) {
+            for (const PlannedFile &file : list)
+                m_plan.bytesToSend += file.size;
+        }
+        return SyncOutcome::Done;
+    }
+
+    // The plan after the conversions: the real sizes, without the failed files and without
+    // the replaces that are now the same as what is on the iPod.
+    void settle(QList<PlannedFile> &files, const QHash<QString, ConvertResult> &results,
+                bool replaces)
+    {
+        QList<PlannedFile> kept;
+        for (PlannedFile file : std::as_const(files)) {
+            const auto found = results.constFind(file.libraryPath);
+            if (file.key.isEmpty() || found == results.constEnd()) {
+                kept.append(file);
+                continue;
+            }
+            if (found->status != ConvertStatus::Done) {
+                // Not a failure of the iPod: it does not count in `kFailStreak`.
+                ++m_failed;
+                m_failures.append({file.path, QStringLiteral("convert"), found->error});
+                if (m_failed <= kLogFailures)
+                    log(Level::Error, QStringLiteral("file failed: convert, ") +
+                                          (found->error == QLatin1String("Timed out")
+                                               ? QStringLiteral("timeout")
+                                               : QStringLiteral("exit %1").arg(found->exitCode)));
+                continue;
+            }
+            ++m_converted;
+            // The original changed since the plan: the copy has another key.
+            file.key = found->key;
+            file.sourcePath = m_cache->filePath(found->key);
+            file.size = found->size;
+            file.cached = true;
+            file.estimated = false;
+            const qint64 modified = QFileInfo(file.sourcePath).lastModified().toMSecsSinceEpoch();
+            if (replaces && file.size == file.oldSize && sameTime(file.oldModified, modified)) {
+                ++m_plan.same;
+                m_plan.sameKeys.append(file.key);
+                continue;
+            }
+            file.modified = modified;
+            kept.append(file);
+        }
+        files = kept;
+    }
+
+    // Section 17.6, at the end of every run that started.
+    void cleanCache()
+    {
+        if (!m_cache)
+            return;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        for (const QString &key : std::as_const(m_plan.sameKeys))
+            m_cache->setUsed(key, now);
+        for (const QList<PlannedFile> &list : {m_plan.copies, m_plan.replaces}) {
+            for (const PlannedFile &file : list) {
+                if (!file.key.isEmpty() && m_cache->hasFile(file.key)) {
+                    m_cache->setUsed(file.key, now);
+                    m_liveKeys.insert(file.key);
+                }
+            }
+        }
+        const QDir folder(m_cache->folder());
+        const auto copies = [&folder] {
+            return folder.entryInfoList({QStringLiteral("*.mp3"), QStringLiteral(".*.part")},
+                                        QDir::Files | QDir::Hidden);
+        };
+        const qsizetype before = copies().size();
+        m_cache->clean(m_liveKeys, m_request.hooks.cacheMax);
+        const QFileInfoList after = copies();
+        qint64 bytes = 0;
+        for (const QFileInfo &file : after)
+            bytes += file.size();
+        if (before > 0)
+            log(Level::Info, QStringLiteral("cache: %1 files, %2 bytes, %3 removed")
+                                 .arg(after.size())
+                                 .arg(bytes)
+                                 .arg(before - after.size()));
     }
 
     // Sections 6.1 steps 3 to 6.
@@ -357,8 +546,10 @@ private:
             return;
         if (m_failed > kLogFailures)
             log(Level::Error, QStringLiteral("%1 more failures").arg(m_failed - kLogFailures));
-        const QString counts = QStringLiteral("%1 copied, %2 replaced, %3 renamed, %4 removed, "
-                                              "%5 failed, %6 bytes, %7 ms")
+        const QString counts = QStringLiteral("%1 converted, %2 copied, %3 replaced, "
+                                              "%4 renamed, %5 removed, %6 failed, %7 bytes, "
+                                              "%8 ms")
+                                   .arg(result.converted)
                                    .arg(result.copied)
                                    .arg(result.replaced)
                                    .arg(result.renamed)
@@ -450,6 +641,9 @@ private:
     bool m_progressSent = false;
 
     SyncPlan m_plan;
+    std::unique_ptr<ConvertCache> m_cache;
+    QSet<QString> m_liveKeys;
+    int m_converted = 0;
     SyncProgress m_progress;
     int m_cleanTotal = 0;
     int m_writes = 0;
@@ -472,6 +666,8 @@ QString syncPhaseName(SyncPhase phase)
     switch (phase) {
     case SyncPhase::Planning:
         return QStringLiteral("planning");
+    case SyncPhase::Converting:
+        return QStringLiteral("converting");
     case SyncPhase::Cleaning:
         return QStringLiteral("cleaning");
     case SyncPhase::Copying:
