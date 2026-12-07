@@ -31,6 +31,8 @@ enum class Domain {
     Library,
     // The sync of the library to an iPod (docs/specs/sync.md section 13).
     Sync,
+    // The file tree of an iPod (docs/specs/ipod-files.md section 11).
+    Files,
     // Everything else: start, stop, the journal itself.
     App,
 };
