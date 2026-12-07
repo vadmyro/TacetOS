@@ -63,7 +63,7 @@ On a system where the app does not detect iPods yet (everything but Linux in v0.
 |               Music 61.0 GB  Photos 1.2 GB               |
 |               Other 22.0 GB  Free 35.0 GB                |
 |                                                          |
-| [Eject] [Health] [Show files] [Uninstall] [Sync]         |
+| [Eject] [More] [Health] [Files] [Uninstall] [Sync]      |
 +----------------------------------------------------------+
 ```
 
@@ -142,7 +142,7 @@ What a state offers comes from `device-state.md` section 2.3. On the card, it be
 
 | Displayed state | Buttons, from left to right (the last one is the main one) |
 |---|---|
-| `ready` | Eject (secondary), Show files (main), plus the buttons of the specs below |
+| `ready` | Eject (secondary), More (menu), Files (main), plus the buttons of the specs below |
 | `not-mounted`, on Linux | Eject (secondary), Open (main) |
 | `attention` with `mac-format` | Eject (secondary), Open read only (main) |
 | `failed` | The buttons of the state underneath, as if there were no failure |
@@ -154,14 +154,14 @@ What a state offers comes from `device-state.md` section 2.3. On the card, it be
 |---|---|---|
 | 1 | Eject | this spec |
 | 2 | Health | `health.md` section 9 |
-| 3 | Show files (see below) | this spec |
+| 3 | Files (see below), with More right after Eject | this spec, `ipod-files.md` section 2 |
 | 4 | Uninstall | `install-screens.md` section 1.1 |
 | 5 | Sync | `sync.md` section 10 |
 | 6 | Install TacetOS, Update or Resume (one of them at most) | `install-screens.md` section 1.1, `update-channel.md` section 8 |
 
-  Open and Open read only (a volume that is not mounted) take place 3. The main button is the last one shown: Resume, Update or Install TacetOS when there is one, else Sync, else Show files (or Open, or Open read only).
-- **Show files** on `ready` opens the mount point in the file manager of the system. It is not an operation: nothing changes on the card. When the file browser of the app exists (`ipod-files.md`), the button becomes **Files** and opens it, and "Show in your file manager" goes to a small menu button "More", right after Eject, which holds that one item. Until then the button is Show files and there is no menu.
-- **Open** on `not-mounted` starts the `mount` operation. When it ends in `done`, the app opens the mount point, as if the user had pressed Show files on `ready`. When it fails, nothing is opened.
+  Open and Open read only (a volume that is not mounted) take place 3. The main button is the last one shown: Resume, Update or Install TacetOS when there is one, else Sync, else Files (or Open, or Open read only).
+- **Files** on `ready` opens the file browser of the app (`ipod-files.md` section 2). **More**, a small menu button right after Eject, holds one item, "Show in your file manager", which opens the mount point in the file manager of the system. It is not an operation: nothing changes on the card.
+- **Open** on `not-mounted` starts the `mount` operation. When it ends in `done`, the app opens the mount point, as "Show in your file manager" does on `ready`. When it fails, nothing is opened.
 - **Open read only** starts `mount-ro`, then opens the mount point the same way.
 - **Eject** starts the `eject` operation.
 - **Refresh** (header) asks the state model to read everything again (`detection.md` section 9.5). It is always enabled.
@@ -236,7 +236,7 @@ Every text of this screen goes through the translation of the app, in the contex
 |---|---|
 | Empty state, second line | TacetOS finds it by itself. Nothing on it changes until you ask. |
 | Empty state, other systems | Detection on this system is coming. |
-| Buttons | Refresh, Show files, Open, Open read only, Eject |
+| Buttons | Refresh, Files, More, Show in your file manager, Open, Open read only, Eject |
 | Details line | %1, serial %2 (the capacity and the serial number, or one of them alone) |
 | Space label | %1 GB used of %2 GB |
 | Space legend | Music %1 GB, Photos %1 GB, Other %1 GB, Free %1 GB; while the walk runs: Used %1 GB, Free %1 GB |
@@ -277,4 +277,3 @@ All without a real iPod, with the offscreen platform, and with states written by
 - A setting to force light or dark.
 - Screenshots of both looks for the README.
 - Counting the photos of the firmware itself, a separate part for the firmware folder, and a part for the files the app wrote (sync journal, cache): not in v0.4.
-- The file browser button (Files) and the menu More: `ipod-files.md`.

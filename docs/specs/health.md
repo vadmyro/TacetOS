@@ -227,7 +227,7 @@ Opened by the Health button of the card (section 9). A window of its own, as the
 
 On `ready`, when the firmware line is `tacetos` and a usable health file was read:
 
-- **The Health button**, secondary, right after Eject and before Show files (the order of the whole row is in `home-screen.md` section 6). It is never the main button and it does not change which one is (`update-channel.md` section 8, `home-screen.md` section 6). It is disabled while the card is `busy`, as every button.
+- **The Health button**, secondary, right after Eject and More, before Files (the order of the whole row is in `home-screen.md` section 6). It is never the main button and it does not change which one is (`update-channel.md` section 8, `home-screen.md` section 6). It is disabled while the card is `busy`, as every button.
 - **One line**, under the firmware line and the update line, in the secondary style, only for the most serious of: disk `failing` ("Disk failing: copy your music soon.", in `danger`), battery `worn` ("Battery worn.", in `danger`), disk `watch` ("Disk: some sectors replaced."), battery `watch` ("Charger error at the last reading."). Nothing for `good` and `unknown`. The line stays when a Resume is offered.
 
 Without a usable health file there is no button and no line: an iPod that has never run TacetOS long enough gives nothing to show.

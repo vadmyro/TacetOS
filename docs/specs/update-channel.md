@@ -114,7 +114,7 @@ Rules:
 **What the card shows** (`home-screen.md` section 4), on `ready` only, when the channel has an update for the model of the iPod (section 5):
 
 - under the firmware line, one more line in the secondary style with the `accent` colour: "Update available: TacetOS 0.3.0";
-- one more button, "Update", which becomes the main button. The buttons are then Eject, Show files, Uninstall (secondary) and Update (main). It opens the update window (section 7).
+- one more button, "Update", which becomes the main button. The buttons are then Eject, More, Files, Uninstall (secondary) and Update (main). It opens the update window (section 7).
 
 When a progress file exists for the iPod, Resume stays the only main button and the update line is not shown: the flow in progress comes first.
 

@@ -332,7 +332,7 @@ Sync is added to the buttons of home section 6 and screens section 1.1. When it 
 
 | Card | Buttons, from left to right (the last one is the main one) |
 |---|---|
-| `tacetos` or `custom`, Sync offered | The secondary buttons of today (Eject, Show files, and the others when they are shown), Uninstall, Sync |
+| `tacetos` or `custom`, Sync offered | The secondary buttons of today (Eject, More, Files, and the others when they are shown), Uninstall, Sync |
 | The same, an update offered | The same secondary buttons, Uninstall, Sync, Update |
 | The sync window is open | Show the sync |
 
@@ -426,7 +426,7 @@ All without a real iPod: the **fake iPod is a temporary folder** (a mounted volu
 **Open points:**
 
 - **Choosing what goes.** When the library does not fit, nothing is left out on purpose. Choosing areas, genres or playlists to send is for later, if asked.
-- **Changes made on the iPod.** A file edited on the iPod is replaced (Q20), and with the mirror a file moved there is removed. D72 (P7.12) offers to make the same change in the library; until then the window does not warn.
+- **Changes made on the iPod.** A file edited on the iPod is replaced (Q20), and with the mirror a file moved there is removed. The file browser of the app offers to make the same change in the library (`ipod-files.md` section 7); a change made with another tool is still undone without a warning.
 - **Flushing.** The data is written out by the eject or the system. A sync stopped then unplugged without an eject can leave a last file short on the iPod; the next sync sees its size and sends it again.
 - **Speed.** A sync of a whole library to a Classic is long (USB 2). The rate is to be measured on the real iPod in P7.6f; a larger `COPY_CHUNK` may help.
 

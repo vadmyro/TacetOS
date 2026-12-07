@@ -197,7 +197,7 @@ The language is changed later in Settings, as in the base. That menu is not chan
 
 ### 8.1 Where
 
-A secondary button **Boot logo** on the card of an iPod (`home-screen.md` section 6), before Show files, when all of these are true: the state is `ready`, its firmware state is `tacetos` or `present` (`detection.md` section 7), and its model is known (one model, so one screen). A firmware without the patch of section 5 ignores the logo file, which does no harm. The button opens the dialog of section 8.2, modal to the main window.
+A secondary button **Boot logo** on the card of an iPod (`home-screen.md` section 6), before Files, when all of these are true: the state is `ready`, its firmware state is `tacetos` or `present` (`detection.md` section 7), and its model is known (one model, so one screen). A firmware without the patch of section 5 ignores the logo file, which does no harm. The button opens the dialog of section 8.2, modal to the main window.
 
 ### 8.2 The dialog
 
