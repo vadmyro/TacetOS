@@ -23,6 +23,10 @@ using namespace tacetos::wizard;
 
 namespace {
 
+// The most a step may take on a busy CI runner (ctest runs four tests at once there): a wait
+// gives back as soon as its condition holds, so a large bound costs nothing when all is well.
+constexpr int kWait = 30000;
+
 // One recorded event of a step: a progress line, a first write, or a wait of the user.
 struct Event
 {
@@ -186,7 +190,7 @@ private:
         {
             script.allowed = 1000;
             runner->cancel();
-            runner->waitFinished(5000);
+            runner->waitFinished(kWait);
         }
 
         void start()
@@ -208,7 +212,7 @@ private:
         {
             const int target = seen + 1;
             script.allowed = script.played + 1;
-            QTRY_VERIFY_WITH_TIMEOUT(seen >= target, 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(seen >= target, kWait);
         }
 
         // The flow runs to its end, and the page has read every signal of it. Waiting for one
@@ -216,9 +220,10 @@ private:
         void finish()
         {
             script.allowed = 1000;
-            QVERIFY(runner->waitFinished(5000));
+            QVERIFY(runner->waitFinished(kWait));
             QCoreApplication::processEvents();
-            QTRY_VERIFY_WITH_TIMEOUT(page->isDone() || page->isFailed() || page->isStopped(), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->isDone() || page->isFailed() || page->isStopped(),
+                                     kWait);
         }
 
     private:
@@ -302,7 +307,7 @@ private slots:
         f.page->startButton()->click();
         f.start();
         f.next();
-        QTRY_COMPARE(int(f.script.yes), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(int(f.script.yes), 1, kWait);
         QVERIFY(!f.page->isAsking());
         QVERIFY(!shown(f.page.get(), f.page->yesButton()));
         f.finish();
@@ -452,10 +457,10 @@ private slots:
         f.page->yesButton()->click();
         f.script.allowed = 1000;
         // The window resumes the flow: the step fails the same way again.
-        f.runner->waitFinished(5000);
+        f.runner->waitFinished(kWait);
         f.start();
-        QTRY_COMPARE_WITH_TIMEOUT(f.page->stillFailures(), 2, 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(f.page->isFailed() && !f.page->isAsking(), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(f.page->stillFailures(), 2, kWait);
+        QTRY_VERIFY_WITH_TIMEOUT(f.page->isFailed() && !f.page->isAsking(), kWait);
         QVERIFY(f.page->messageText().contains(QStringLiteral("after a second try")));
         QVERIFY(!shown(f.page.get(), f.page->yesButton()));
         QSignalSpy closed(f.page.get(), &UninstallPage::closeRequested);
@@ -564,7 +569,7 @@ private slots:
         auto *bar = f.page->findChild<QProgressBar *>(QStringLiteral("stepProgress"));
         QCOMPARE(bar->maximum(), 0);
         f.script.allowed = 1000;
-        QTRY_VERIFY_WITH_TIMEOUT(f.page->isFinished(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(f.page->isFinished(), kWait);
         QVERIFY(!f.page->isChecking());
         QCOMPARE(f.page->titleText(), QStringLiteral("Apple software only"));
         QCOMPARE(f.page->subtitleText(), QStringLiteral("iPod Test 80 GB"));

@@ -54,6 +54,10 @@ namespace helper = tacetos::helper;
 
 namespace {
 
+// The most a step may take on a busy CI runner (ctest runs four tests at once there): a wait
+// gives back as soon as its condition holds, so a large bound costs nothing when all is well.
+constexpr int kWait = 30000;
+
 const QString kPort = QStringLiteral("1-2");
 const QString kFolder = QString(device::kFirmwareFolder);
 
@@ -619,7 +623,7 @@ private:
     // The page of the step is the one that shows, and it is the widget the window says.
     static void expectPage(WizardWindow &w, const QString &name, QWidget *page)
     {
-        QTRY_COMPARE(w.pageName(), name);
+        QTRY_COMPARE_WITH_TIMEOUT(w.pageName(), name, kWait);
         QVERIFY2(page->isVisibleTo(&w), qPrintable(name));
     }
 
@@ -674,7 +678,7 @@ private slots:
             QSignalSpy ended(&w, &WizardWindow::flowEnded);
             QTest::mouseClick(buttonNamed(&w, "wizardMain"), Qt::LeftButton);
             QTRY_COMPARE_WITH_TIMEOUT(w.pageName(), c.page, 10000);
-            QTRY_VERIFY2_WITH_TIMEOUT(c.asking(w), qPrintable(c.step), 5000);
+            QTRY_VERIFY2_WITH_TIMEOUT(c.asking(w), qPrintable(c.step), kWait);
             QCOMPARE(w.stepState(at), QStringLiteral("waiting"));
             runner.cancel();
             QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 10000);
@@ -704,13 +708,14 @@ private slots:
 
         // The checks, then the question of the battery on their page.
         expectPage(w, QStringLiteral("diagnose"), w.diagnosePage());
-        QTRY_VERIFY(buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled());
+        QTRY_VERIFY_WITH_TIMEOUT(
+            buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled(), kWait);
         QCOMPARE(w.stepState(0), QStringLiteral("waiting"));
         QTest::mouseClick(buttonNamed(&w, "batteryYes"), Qt::LeftButton);
 
         // The erase asks for the name on its own page (the backup went by before it).
         expectPage(w, QStringLiteral("format"), w.formatPage());
-        QTRY_VERIFY(w.formatPage()->isAsking());
+        QTRY_VERIFY_WITH_TIMEOUT(w.formatPage()->isAsking(), kWait);
         auto *field = w.formatPage()->findChild<QLineEdit *>();
         QVERIFY(field);
         field->setText(QStringLiteral("IPOD"));
@@ -719,7 +724,7 @@ private slots:
 
         // The DFU guide, and Start once the iPod is held as the guide says.
         expectPage(w, QStringLiteral("dfu"), w.dfuPage());
-        QTRY_VERIFY(w.dfuPage()->isAsking());
+        QTRY_VERIFY_WITH_TIMEOUT(w.dfuPage()->isAsking(), kWait);
         QTest::mouseClick(w.dfuPage()->startButton(), Qt::LeftButton);
 
         QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 120000);
@@ -753,15 +758,15 @@ private slots:
             QSignalSpy ended(&w, &WizardWindow::flowEnded);
             QTest::mouseClick(buttonNamed(&w, "wizardMain"), Qt::LeftButton);
             expectPage(w, QStringLiteral("diagnose"), w.diagnosePage());
-            QTRY_VERIFY(buttonNamed(&w, "batteryYes") &&
-                        buttonNamed(&w, "batteryYes")->isEnabled());
+            QTRY_VERIFY_WITH_TIMEOUT(
+                buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled(), kWait);
             QTest::mouseClick(buttonNamed(&w, "batteryYes"), Qt::LeftButton);
             expectPage(w, QStringLiteral("format"), w.formatPage());
-            QTRY_VERIFY(w.formatPage()->isAsking());
+            QTRY_VERIFY_WITH_TIMEOUT(w.formatPage()->isAsking(), kWait);
             w.formatPage()->findChild<QLineEdit *>()->setText(QStringLiteral("IPOD"));
             QTest::mouseClick(w.formatPage()->confirmButton(), Qt::LeftButton);
             expectPage(w, QStringLiteral("dfu"), w.dfuPage());
-            QTRY_VERIFY(w.dfuPage()->isAsking());
+            QTRY_VERIFY_WITH_TIMEOUT(w.dfuPage()->isAsking(), kWait);
             QTest::mouseClick(w.dfuPage()->startButton(), Qt::LeftButton);
             QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 120000);
             QVERIFY(runner.waitFinished(10000));
@@ -789,18 +794,18 @@ private slots:
             QTest::mouseClick(buttonNamed(&w, "wizardMain"), Qt::LeftButton);
 
             expectPage(w, QStringLiteral("diagnose"), w.diagnosePage());
-            QTRY_VERIFY(buttonNamed(&w, "batteryYes") &&
-                        buttonNamed(&w, "batteryYes")->isEnabled());
+            QTRY_VERIFY_WITH_TIMEOUT(
+                buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled(), kWait);
             QTest::mouseClick(buttonNamed(&w, "batteryYes"), Qt::LeftButton);
 
             expectPage(w, QStringLiteral("dfu"), w.dfuPage());
-            QTRY_VERIFY(w.dfuPage()->isAsking());
+            QTRY_VERIFY_WITH_TIMEOUT(w.dfuPage()->isAsking(), kWait);
             QTest::mouseClick(w.dfuPage()->startButton(), Qt::LeftButton);
 
             QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 120000);
             QVERIFY(runner.waitFinished(10000));
             expectPage(w, QStringLiteral("remove"), w.uninstallPage());
-            QTRY_VERIFY(w.uninstallPage()->isFinished());
+            QTRY_VERIFY_WITH_TIMEOUT(w.uninstallPage()->isFinished(), kWait);
             for (int i = 0; i < w.stepLabels().size(); ++i)
                 QCOMPARE(w.stepState(i), QStringLiteral("done"));
         }
@@ -841,12 +846,12 @@ private slots:
             QSignalSpy ended(&w, &WizardWindow::flowEnded);
             QTest::mouseClick(buttonNamed(&w, "wizardMain"), Qt::LeftButton);
             expectPage(w, QStringLiteral("diagnose"), w.diagnosePage());
-            QTRY_VERIFY(buttonNamed(&w, "batteryYes") &&
-                        buttonNamed(&w, "batteryYes")->isEnabled());
+            QTRY_VERIFY_WITH_TIMEOUT(
+                buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled(), kWait);
             QTest::mouseClick(buttonNamed(&w, "batteryYes"), Qt::LeftButton);
             // The erase waits for the name: nothing is written yet, the cross asks and closes.
             expectPage(w, QStringLiteral("format"), w.formatPage());
-            QTRY_VERIFY(w.formatPage()->isAsking());
+            QTRY_VERIFY_WITH_TIMEOUT(w.formatPage()->isAsking(), kWait);
             QVERIFY(!w.isWriting());
             QVERIFY(w.close());
             QVERIFY(asked);
@@ -870,14 +875,15 @@ private slots:
 
         // A resume runs the checks again, then goes on at the erase, not at the backup.
         expectPage(w, QStringLiteral("diagnose"), w.diagnosePage());
-        QTRY_VERIFY(buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled());
+        QTRY_VERIFY_WITH_TIMEOUT(
+            buttonNamed(&w, "batteryYes") && buttonNamed(&w, "batteryYes")->isEnabled(), kWait);
         QTest::mouseClick(buttonNamed(&w, "batteryYes"), Qt::LeftButton);
         expectPage(w, QStringLiteral("format"), w.formatPage());
-        QTRY_VERIFY(w.formatPage()->isAsking());
+        QTRY_VERIFY_WITH_TIMEOUT(w.formatPage()->isAsking(), kWait);
         w.formatPage()->findChild<QLineEdit *>()->setText(QStringLiteral("IPOD"));
         QTest::mouseClick(w.formatPage()->confirmButton(), Qt::LeftButton);
         expectPage(w, QStringLiteral("dfu"), w.dfuPage());
-        QTRY_VERIFY(w.dfuPage()->isAsking());
+        QTRY_VERIFY_WITH_TIMEOUT(w.dfuPage()->isAsking(), kWait);
         QTest::mouseClick(w.dfuPage()->startButton(), Qt::LeftButton);
         QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 120000);
         QVERIFY(runner.waitFinished(10000));
