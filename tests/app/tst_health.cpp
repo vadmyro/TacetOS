@@ -429,7 +429,7 @@ void TestHealthScreens::healthButton()
     card.setHealth(true);
     card.show();
 
-    // Right before Show files (D80), secondary, and the main button stays the wizard's.
+    // Right before Files (D80), secondary, and the main button stays the wizard's.
     const QList<QPushButton *> buttons = shownButtons(&card);
     const qsizetype open = buttons.indexOf(card.openButton());
     QVERIFY(open >= 0);

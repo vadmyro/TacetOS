@@ -13,6 +13,7 @@
 
 #include <QFile>
 #include <QLabel>
+#include <QMenu>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -314,7 +315,7 @@ void TstHomeWiring::openOnReadyOpensTheMountPoint()
     s.giveDisk(true);
     QCOMPARE(s.kind(), QStringLiteral("ready"));
 
-    s.card()->openButton()->click();
+    s.card()->moreButton()->menu()->actions().first()->trigger();
     QCOMPARE(s.opened, QStringList{kMountPoint});
     // Not an operation: nothing is queued and the card does not change.
     QVERIFY(s.executor.jobs.isEmpty());

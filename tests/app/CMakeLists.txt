@@ -53,6 +53,13 @@ target_link_libraries(tst_syncmanager PRIVATE tacetos_ui Qt6::Test)
 add_test(NAME tst_syncmanager COMMAND tst_syncmanager)
 set_tests_properties(tst_syncmanager PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The file tree of an iPod and its card, with a folder as the volume.
+qt_add_executable(tst_files tst_files.cpp)
+target_link_libraries(tst_files PRIVATE tacetos_ui Qt6::Test)
+
+add_test(NAME tst_files COMMAND tst_files)
+set_tests_properties(tst_files PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The window of the install wizard, with a runner whose steps are made by the test.
 qt_add_executable(tst_wizardwindow tst_wizardwindow.cpp)
 target_link_libraries(tst_wizardwindow PRIVATE tacetos_ui Qt6::Test)

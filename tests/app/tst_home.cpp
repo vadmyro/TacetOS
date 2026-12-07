@@ -147,7 +147,7 @@ void TestHome::stateCards_data()
     row("reading", K::Reading, O::Mount, E::None, S::Ready, true, S::Waiting,
         QStringLiteral("Reading the iPod..."), none, "dot-secondary", false, none, true);
     row("ready", K::Ready, O::Mount, E::None, S::Ready, true, S::Ready, QStringLiteral("Ready."),
-        none, "dot-accent", true, QStringLiteral("Show files"), true);
+        none, "dot-accent", true, QStringLiteral("Files"), true);
     row("not-mounted", K::NotMounted, O::Mount, E::None, S::Ready, true, S::NoVolume, notMounted,
         none, "dot-secondary", true, QStringLiteral("Open"), true);
     row("dfu", K::Dfu, O::Mount, E::None, S::Ready, true, S::Dfu,
@@ -411,7 +411,7 @@ void TestHome::accessibleNames()
     QCOMPARE(screen.cards().at(0)->ejectButton()->accessibleName(),
              QStringLiteral("Eject iPod Classic"));
     QCOMPARE(screen.cards().at(1)->openButton()->accessibleName(),
-             QStringLiteral("Show files iPod nano (1st generation)"));
+             QStringLiteral("Files iPod nano (1st generation)"));
 }
 
 void TestHome::zeroOneThreeIpods()
@@ -542,7 +542,7 @@ void TestHome::buttonSignals()
         QCOMPARE(spy.at(0).at(0).toString(), port);
         QCOMPARE(spy.at(0).at(1).value<HomeAction>(), expected);
     };
-    press(0, true, QStringLiteral("1-2"), HomeAction::Open);
+    press(0, true, QStringLiteral("1-2"), HomeAction::Files);
     press(0, false, QStringLiteral("1-2"), HomeAction::Eject);
     press(1, true, QStringLiteral("1-3"), HomeAction::Mount);
     press(1, false, QStringLiteral("1-3"), HomeAction::Eject);
@@ -625,7 +625,7 @@ void TestHome::updateLineAndButton()
     QCOMPARE(card.uninstallButton()->property("role").toString(), QStringLiteral("secondary"));
     QCOMPARE(card.openButton()->property("role").toString(), QStringLiteral("secondary"));
     QVERIFY(card.ejectButton()->isVisibleTo(&card));
-    // Eject, Show files, Uninstall, then Update, left to right.
+    // Eject, Files, Uninstall, then Update, left to right.
     QVERIFY(card.ejectButton()->x() < card.openButton()->x());
     QVERIFY(card.openButton()->x() < card.uninstallButton()->x());
     QVERIFY(card.uninstallButton()->x() < card.wizardButton()->x());
@@ -790,7 +790,7 @@ void TestHome::syncButtonsOfTheTable()
     QVERIFY(card.uninstallButton()->isVisibleTo(&card));
     QCOMPARE(card.uninstallButton()->property("role").toString(), QStringLiteral("secondary"));
     QVERIFY(!card.wizardButton()->isVisibleTo(&card));
-    // Eject, Show files, Uninstall, then Sync, left to right.
+    // Eject, Files, Uninstall, then Sync, left to right.
     QVERIFY(card.ejectButton()->x() < card.openButton()->x());
     QVERIFY(card.openButton()->x() < card.uninstallButton()->x());
     QVERIFY(card.uninstallButton()->x() < card.syncButton()->x());
@@ -798,7 +798,7 @@ void TestHome::syncButtonsOfTheTable()
     card.syncButton()->click();
     QCOMPARE(actions.last().at(0).value<HomeAction>(), HomeAction::Sync);
 
-    // An update offered: Eject, Show files, Uninstall, Sync (secondary), Update (main).
+    // An update offered: Eject, Files, Uninstall, Sync (secondary), Update (main).
     card.setUpdate(QStringLiteral("0.3.0"));
     QVERIFY(card.syncButton()->isVisibleTo(&card));
     QCOMPARE(card.syncButton()->property("role").toString(), QStringLiteral("secondary"));

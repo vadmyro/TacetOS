@@ -280,9 +280,9 @@ void TestCardSpace::buttonOrder()
     QVERIFY(QTest::qWaitForWindowExposed(&card));
 
     // The six places of section 6, from left to right; the last one is the main one.
-    const QList<QPushButton *> expected = {card.ejectButton(), card.healthButton(),
-                                           card.openButton(),  card.uninstallButton(),
-                                           card.syncButton(),  card.wizardButton()};
+    const QList<QPushButton *> expected = {
+        card.ejectButton(),     card.moreButton(), card.healthButton(), card.openButton(),
+        card.uninstallButton(), card.syncButton(), card.wizardButton()};
     QCOMPARE(shownButtons(&card), expected);
     QCOMPARE(card.wizardButton()->text(), QStringLiteral("Update"));
     QCOMPARE(card.wizardButton()->property("role").toString(), QStringLiteral("primary"));
