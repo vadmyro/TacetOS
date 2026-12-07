@@ -194,6 +194,7 @@ void HomeScreen::setEntries(const QList<ScreenEntry> &entries, const QList<Model
         card->setWizardState(flags.hasProgress, flags.windowOpen, flags.uninstalled);
         const SyncFlags sync = syncState_.value(entry.portPath);
         card->setSyncState(sync.windowOpen, sync.otherSyncing);
+        card->setFilesWriting(filesWriting_.contains(entry.portPath));
         card->setUpdate(updates_.value(entry.portPath));
         const HealthFlags health = health_.value(entry.portPath);
         card->setHealth(health.usable, health.line);
@@ -236,6 +237,17 @@ void HomeScreen::setSyncState(const QString &port, bool windowOpen, bool otherSy
     for (IpodCard *card : std::as_const(cards_))
         if (card->portPath() == port)
             card->setSyncState(windowOpen, otherSyncing);
+}
+
+void HomeScreen::setFilesWriting(const QString &port, bool writing)
+{
+    if (writing)
+        filesWriting_.insert(port);
+    else
+        filesWriting_.remove(port);
+    for (IpodCard *card : std::as_const(cards_))
+        if (card->portPath() == port)
+            card->setFilesWriting(writing);
 }
 
 void HomeScreen::setUpdate(const QString &port, const QString &version)

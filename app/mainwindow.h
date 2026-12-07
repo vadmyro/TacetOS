@@ -6,6 +6,7 @@
 #include "address.h"
 #include "automount.h"
 #include "home/homeaction.h"
+#include "ipodfiles/filesmanager.h"
 #include "journal.h"
 #include "live.h"
 #include "livedriver.h"
@@ -114,6 +115,7 @@ public:
     // Sync section 14: one window per iPod and one run at a time. Made with the library, when
     // there is a state model.
     SyncManager *syncManager() const { return sync_.get(); }
+    FilesManager *filesManager() const { return files_.get(); }
     LibrarySidebar *sidebar() const { return sidebar_; }
     // Import section 17: the frame of a drag over the window and the summary bar.
     DropFrame *dropFrame() const { return dropFrame_; }
@@ -225,6 +227,8 @@ private:
     std::unique_ptr<LibraryController> library_;
     // It reads the library and the state model, and its windows go before them.
     std::unique_ptr<SyncManager> sync_;
+    // After the sync manager, which it uses: destroyed before it.
+    std::unique_ptr<FilesManager> files_;
     // Last: it holds references to the tracker and the journal, and its windows go first.
     std::unique_ptr<WizardLauncher> launcher_;
 };

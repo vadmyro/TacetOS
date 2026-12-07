@@ -218,7 +218,7 @@ sync::DatabaseSettings SyncManager::databaseSettings(const QString &port) const
 
 bool SyncManager::beginRun(const QString &port)
 {
-    if (running())
+    if (running() || (runBlocked_ && runBlocked_(port)))
         return false;
     runningPort_ = port;
     present_->store(true);

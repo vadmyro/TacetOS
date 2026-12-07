@@ -10,6 +10,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QSet>
 #include <QWidget>
 
 class QBoxLayout;
@@ -52,6 +53,7 @@ public:
                         bool uninstalled = false);
 
     // Sync section 10: the sync window of this iPod is open, and another iPod runs a sync.
+    void setFilesWriting(const QString &port, bool writing);
     void setSyncState(const QString &port, bool windowOpen, bool otherSyncing);
 
     // Update section 8: the version the channel has for the iPod of this port, empty for none.
@@ -96,6 +98,7 @@ private:
         bool otherSyncing = false;
     };
     QHash<QString, SyncFlags> syncState_;
+    QSet<QString> filesWriting_;
     QHash<QString, QString> updates_;
     struct HealthFlags
     {

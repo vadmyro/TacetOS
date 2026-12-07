@@ -33,6 +33,7 @@ enum class HomeAction {
     // Sync section 10: opens the window of the sync, or brings it to the front.
     Sync,
     ShowSync,
+    Files,
 };
 
 // Sets the "role" property that the style sheet looks at (style/palette.h) and

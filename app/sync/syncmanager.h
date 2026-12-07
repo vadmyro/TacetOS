@@ -115,6 +115,11 @@ public:
     // The ends of a run, for a window that drives its own worker (and the tests): the hold, the
     // library and the eject follow. `beginRun` is false when one runs already.
     bool beginRun(const QString &port);
+    // True for an iPod no sync may start on: its files are being changed.
+    void setRunBlocker(std::function<bool(const QString &)> blocked)
+    {
+        runBlocked_ = std::move(blocked);
+    }
     void endRun(const QString &port, const sync::SyncResult &result);
     void stopRun();
 
@@ -158,6 +163,7 @@ private:
     journal::Journal *journal_;
     bool ejectAvailable_;
     SpaceSource spaceSource_;
+    std::function<bool(const QString &)> runBlocked_;
 
     std::function<sync::Converter()> converterSource_;
     std::optional<sync::Converter> converter_;

@@ -276,6 +276,23 @@ void MainWindow::attachLibrary(const QString &dataFolder)
                 tracker->setHeld(port, held);
             },
             models_, nullptr, journal_.get());
+        files_ = std::make_unique<FilesManager>(
+            *model_, *sync_,
+            [tracker = tracker_.get()](const QString &port, bool held) {
+                tracker->setHeld(port, held);
+            },
+            models_, nullptr, journal_.get());
+        files_->setBusyCheck([this](const QString &port) {
+            // Held by neither a sync nor a write of the files: an operation of the disk.
+            if (tracker_->isHeld(port) && !files_->writing(port) && sync_->runningPort() != port)
+                return true;
+            const auto entry = model_->entry(port);
+            return launcher_ && entry && entry->ipod &&
+                   launcher_->manager().windowFor(launcher_->flowSerial(*entry->ipod));
+        });
+        connect(files_.get(), &FilesManager::writingChanged, this, [this](const QString &port) {
+            home_->setFilesWriting(port, files_->writing(port));
+        });
         connect(sync_.get(), &SyncManager::stateChanged, this, &MainWindow::showSyncState);
         connect(sync_.get(), &SyncManager::libraryRequested, this, [this] {
             showPage(MainPage::Library);
@@ -838,6 +855,10 @@ void MainWindow::onAction(const QString &port, HomeAction action)
         break;
     case HomeAction::Health:
         openHealth(port);
+        break;
+    case HomeAction::Files:
+        if (files_)
+            files_->open(port);
         break;
     case HomeAction::Sync:
     case HomeAction::ShowSync:

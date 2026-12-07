@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
+#include <QMenu>
 #include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
@@ -80,8 +81,8 @@ Buttons buttonsFor(const ScreenEntry &entry, HostSystem host)
     switch (*detection) {
     case IpodState::Ready:
         buttons.eject = buttons.open = true;
-        buttons.openText = htr("Show files");
-        buttons.openAction = HomeAction::Open;
+        buttons.openText = htr("Files");
+        buttons.openAction = HomeAction::Files;
         break;
     case IpodState::NoVolume:
         if (host == HostSystem::Linux) {
@@ -351,7 +352,18 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     open_->setProperty("role", QStringLiteral("primary"));
     open_->setFont(fontFor(TextStyle::Button));
     open_->setFocusPolicy(Qt::StrongFocus);
-    // Health section 9: always secondary, right after Show files.
+    // `ipod-files.md` section 2: what Show files did, in a small menu after Eject.
+    more_ = new QPushButton(QCoreApplication::translate("files", "More"), this);
+    more_->setObjectName(QStringLiteral("moreButton"));
+    more_->setProperty("role", QStringLiteral("secondary"));
+    more_->setFont(fontFor(TextStyle::Button));
+    more_->setFocusPolicy(Qt::StrongFocus);
+    auto *menu = new QMenu(more_);
+    menu->addAction(QCoreApplication::translate("files", "Show in your file manager"), this,
+                    [this] { emit actionRequested(HomeAction::Open); });
+    more_->setMenu(menu);
+    more_->hide();
+    // Health section 9: always secondary, right before Files.
     health_ = new QPushButton(htr("Health"), this);
     health_->setObjectName(QStringLiteral("healthButton"));
     health_->setProperty("role", QStringLiteral("secondary"));
@@ -373,9 +385,10 @@ IpodCard::IpodCard(QWidget *parent) : QFrame(parent)
     wizard_->setProperty("role", QStringLiteral("primary"));
     wizard_->setFont(fontFor(TextStyle::Button));
     wizard_->hide();
-    // Section 6, the order of every button (D80): Eject, Health, Show files, Uninstall, Sync,
-    // then Install, Update or Resume. The boot logo button comes before Show files.
+    // Section 6, the order of every button (D80): Eject, More, Health, Files, Uninstall, Sync,
+    // then Install, Update or Resume. The boot logo button comes before Files.
     buttons->addWidget(eject_);
+    buttons->addWidget(more_);
     buttons->addWidget(health_);
     buttons->addWidget(bootLogo_);
     buttons->addWidget(open_);
@@ -501,6 +514,8 @@ void IpodCard::setEntry(const ScreenEntry &entry, const QList<Model> &models, Ho
     openShown_ = buttons.open;
     eject_->setVisible(ejectShown_);
     open_->setVisible(openShown_);
+    more_->setVisible(openShown_ && openAction_ == HomeAction::Files);
+    more_->setEnabled(!busy);
     open_->setText(buttons.openText.isEmpty() ? htr("Open") : buttons.openText);
     eject_->setEnabled(!busy);
     open_->setEnabled(!busy);
@@ -523,7 +538,7 @@ void IpodCard::setEntry(const ScreenEntry &entry, const QList<Model> &models, Ho
         const FirmwareKind line = entry.ipod->firmwareLine.kind;
         firmwareIsOurs_ = line == FirmwareKind::Tacetos || line == FirmwareKind::Custom;
         updatable_ = kind == ScreenKind::Ready && line == FirmwareKind::Tacetos;
-        healthAllowed_ = line == FirmwareKind::Tacetos && buttons.openAction == HomeAction::Open &&
+        healthAllowed_ = line == FirmwareKind::Tacetos && buttons.openAction == HomeAction::Files &&
                          (kind == ScreenKind::Ready || kind == ScreenKind::Busy);
         isClassic_ = false;
         for (const Model &m : models)
@@ -695,6 +710,7 @@ void IpodCard::updateWizardButtons()
         bootLogo_->hide();
         health_->hide();
         open_->hide();
+        more_->hide();
         uninstall_->hide();
         sync_->hide();
         wizard_->setText(htr("Show the wizard"));
@@ -709,6 +725,7 @@ void IpodCard::updateWizardButtons()
         bootLogo_->hide();
         health_->hide();
         open_->hide();
+        more_->hide();
         uninstall_->hide();
         wizard_->hide();
         sync_->setText(htr("Show the sync"));
@@ -722,19 +739,33 @@ void IpodCard::updateWizardButtons()
     eject_->setVisible(ejectShown_);
     bootLogo_->setVisible(bootLogoShown_);
     open_->setVisible(openShown_);
+    more_->setVisible(openShown_ && openAction_ == HomeAction::Files);
     health_->setVisible(health && openShown_);
     // Sync section 10: the main button, except beside Update, which stays main. Uninstall is
     // secondary then. Off while the card is busy and while another iPod syncs.
     const bool sync = syncAllowed_ && !hasProgress_;
     sync_->setText(htr("Sync"));
     setRole(sync_, update ? "secondary" : "primary");
-    sync_->setEnabled(!busy_ && !otherSyncing_);
-    sync_->setToolTip(otherSyncing_ ? htr("Another iPod is syncing.") : QString());
+    sync_->setEnabled(!busy_ && !otherSyncing_ && !filesWriting_);
+    sync_->setToolTip(otherSyncing_   ? htr("Another iPod is syncing.")
+                      : filesWriting_ ? QCoreApplication::translate(
+                                            "files", "Files are being changed on this iPod.")
+                                      : QString());
     sync_->setVisible(sync);
     wizard_->setVisible(wizardShown_ && !(sync && !update));
     // Uninstall is secondary beside Install TacetOS on a Classic, beside Update, and beside Sync.
     uninstall_->setVisible(wizardShown_ && !hasProgress_ &&
                            ((!firmwareIsOurs_ && isClassic_ && !uninstalled_) || update || sync));
+    // `ipod-files.md` section 6.9: nothing else writes or ejects while the files change.
+    const QString writing =
+        filesWriting_
+            ? QCoreApplication::translate("files", "Files are being changed on this iPod.")
+            : QString();
+    eject_->setEnabled(!busy_ && !filesWriting_);
+    for (QPushButton *button : {bootLogo_, uninstall_, wizard_})
+        button->setEnabled(!filesWriting_);
+    for (QPushButton *button : {eject_, uninstall_, wizard_})
+        button->setToolTip(writing);
     if (!wizardShown_)
         return;
     if (sync && !update) {
@@ -754,7 +785,7 @@ void IpodCard::updateWizardButtons()
         wizard_->setText(htr("Install TacetOS"));
         wizardAction_ = HomeAction::InstallWizard;
     }
-    // With the wizard's main button, Show files and Open become secondary.
+    // With the wizard's main button, Files and Open become secondary.
     setRole(open_, "secondary");
 }
 
@@ -766,6 +797,16 @@ void IpodCard::setSyncState(bool windowOpen, bool otherSyncing)
     otherSyncing_ = otherSyncing;
     updateWizardButtons();
     updateButtonNames();
+    if (ended)
+        refreshSpace();
+}
+
+void IpodCard::setFilesWriting(bool writing)
+{
+    // A write that ends changes the space bar, as a sync (`ipod-files.md` section 6.9).
+    const bool ended = filesWriting_ && !writing;
+    filesWriting_ = writing;
+    updateWizardButtons();
     if (ended)
         refreshSpace();
 }
@@ -783,6 +824,7 @@ void IpodCard::updateButtonNames()
         return nameInButtons_ ? QStringLiteral("%1 %2").arg(text, name_) : text;
     };
     eject_->setAccessibleName(named(eject_->text()));
+    more_->setAccessibleName(named(more_->text()));
     open_->setAccessibleName(named(open_->text()));
     bootLogo_->setAccessibleName(named(bootLogo_->text()));
     health_->setAccessibleName(named(health_->text()));

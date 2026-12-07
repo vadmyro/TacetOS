@@ -51,6 +51,8 @@ public:
 
     // Sync section 10: the sync window of the iPod is open, and another iPod runs a sync.
     void setSyncState(bool windowOpen, bool otherSyncing);
+    // `ipod-files.md` section 6.9: no Sync while the files are being changed.
+    void setFilesWriting(bool writing);
 
     QString portPath() const { return portPath_; }
     QPushButton *wizardButton() const { return wizard_; }
@@ -58,6 +60,7 @@ public:
     QPushButton *syncButton() const { return sync_; }
     QPushButton *ejectButton() const { return eject_; }
     QPushButton *openButton() const { return open_; }
+    QPushButton *moreButton() const { return more_; }
     QPushButton *bootLogoButton() const { return bootLogo_; }
     QPushButton *healthButton() const { return health_; }
     // Section 4.2: the colour of the drawing and the row of circles that chooses it.
@@ -137,6 +140,7 @@ private:
     QLabel *bannerText_;
     QPushButton *eject_;
     QPushButton *open_;
+    QPushButton *more_;
     QPushButton *bootLogo_;
     QPushButton *health_;
     QPushButton *uninstall_;
@@ -156,6 +160,7 @@ private:
     bool syncAllowed_ = false;
     bool syncWindowOpen_ = false;
     bool otherSyncing_ = false;
+    bool filesWriting_ = false;
     bool busy_ = false;
     bool ejectShown_ = false;
     bool openShown_ = false;
