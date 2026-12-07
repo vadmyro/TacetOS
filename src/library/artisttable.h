@@ -66,6 +66,9 @@ public:
     // Whether a line has this name, compared after normalisation (section 6.3).
     bool hasName(const QString &name) const;
 
+    // The position in `lines()` of the line `lookup` uses for this artist, -1 when none.
+    int lookupLine(const QString &artist) const;
+
     // Section 6.3: the line whose name equals the full artist tag (the first one wins),
     // else the line whose name equals the first name (the last one wins), then the check of
     // its place against `genres` and `languages`.

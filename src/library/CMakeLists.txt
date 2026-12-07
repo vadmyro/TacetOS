@@ -13,6 +13,8 @@ qt_add_library(tacet_library STATIC
     artisttable.h
     cache.cpp
     cache.h
+    filechange.cpp
+    filechange.h
     journalbridge.cpp
     journalbridge.h
     journallevel.h

@@ -58,6 +58,24 @@ std::optional<Place> ArtistTable::parsePlace(const QString &text, const QStringL
     return Place{parts.at(0), parts.at(1)};
 }
 
+int ArtistTable::lookupLine(const QString &artist) const
+{
+    if (artist.isEmpty())
+        return -1;
+    const QString full = normalizeName(artist);
+    for (int i = 0; i < m_lines.size(); ++i) {
+        if (m_lines.at(i).key == full)
+            return i;
+    }
+    const QString first = normalizeName(firstName(mainArtist(artist, this)));
+    int winner = -1;
+    for (int i = 0; i < m_lines.size(); ++i) {
+        if (m_lines.at(i).key == first)
+            winner = i; // the last one wins
+    }
+    return winner;
+}
+
 LookupResult ArtistTable::lookup(const QString &artist, const QStringList &genres,
                                  const QStringList &languages) const
 {
@@ -65,21 +83,8 @@ LookupResult ArtistTable::lookup(const QString &artist, const QStringList &genre
     if (artist.isEmpty())
         return result;
 
-    const ArtistLine *winner = nullptr;
-    const QString full = normalizeName(artist);
-    for (const ArtistLine &line : m_lines) {
-        if (line.key == full) {
-            winner = &line;
-            break;
-        }
-    }
-    if (!winner) {
-        const QString first = normalizeName(firstName(mainArtist(artist, this)));
-        for (const ArtistLine &line : m_lines) {
-            if (line.key == first)
-                winner = &line; // the last one wins
-        }
-    }
+    const int index = lookupLine(artist);
+    const ArtistLine *winner = index < 0 ? nullptr : &m_lines.at(index);
     if (!winner) {
         result.status = LookupStatus::NotInTable;
         return result;

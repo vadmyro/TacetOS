@@ -4,6 +4,7 @@
 #pragma once
 
 #include "cache.h"
+#include "filechange.h"
 #include "journallevel.h"
 #include "libraryconstants.h"
 #include "placing.h"
@@ -119,6 +120,11 @@ public:
     // missing. `hooks` is for the tests (its `read` and `log` are the worker's when empty).
     quint64 requestRulesChange(const RulesChange &change, const RulesHooks &hooks = {});
 
+    // `ipod-files.md` section 7.6: the change made on the iPod, made in the library as an
+    // exclusive job. `fileChangeFinished` follows, then a scan with the reason `own`; only
+    // `jobFinished` with false when the root was missing. `hooks` is for the tests.
+    quint64 requestFileChange(const LibraryFileChange &change, const FileChangeHooks &hooks = {});
+
     // `sync.md` section 11: while a sync runs, the jobs that move or remove files (the sort, the
     // placing and the rules changes that write) are refused with `sync-running`. From any
     // thread. Scans and tag writes go on.
@@ -148,6 +154,8 @@ signals:
     void placingFinished(const tacetos::library::PlacingReport &report);
     // The end of a rules job, with what it did. No name goes to the journal.
     void rulesChangeFinished(const tacetos::library::RulesReport &report);
+    // The end of a file change. The iPod side runs only when `report.done()`.
+    void fileChangeFinished(const tacetos::library::FileChangeReport &report);
     // The root is missing: the library is `unavailable`. Sent when it becomes so.
     void folderMissing();
     // The root is back after `folderMissing`.
@@ -206,3 +214,4 @@ Q_DECLARE_METATYPE(tacetos::library::SortReport)
 Q_DECLARE_METATYPE(tacetos::library::SortPlan)
 Q_DECLARE_METATYPE(tacetos::library::PlacingReport)
 Q_DECLARE_METATYPE(tacetos::library::RulesReport)
+Q_DECLARE_METATYPE(tacetos::library::FileChangeReport)

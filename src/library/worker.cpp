@@ -39,6 +39,7 @@ LibraryWorker::LibraryWorker(const WorkerOptions &options, QObject *parent)
     qRegisterMetaType<SortPlan>();
     qRegisterMetaType<PlacingReport>();
     qRegisterMetaType<RulesReport>();
+    qRegisterMetaType<FileChangeReport>();
     qRegisterMetaType<journal::Level>();
     if (!m_options.clock) {
         auto timer = std::make_shared<QElapsedTimer>();
@@ -246,6 +247,39 @@ quint64 LibraryWorker::requestRulesChange(const RulesChange &change, const Rules
             const bool renamed = change.kind == RulesKind::Rename && !change.previewOnly;
             if (renamed && !report.refused())
                 requestScan(QStringLiteral("own"));
+        },
+        true);
+}
+
+quint64 LibraryWorker::requestFileChange(const LibraryFileChange &change,
+                                         const FileChangeHooks &hooks)
+{
+    return runJob(
+        [this, change, hooks](LibraryCache &cache, const QString &root) {
+            if (m_syncRunning) {
+                FileChangeReport refused;
+                refused.refusal = QStringLiteral("sync-running");
+                log(journal::Level::Warning, QStringLiteral("ipod change refused: sync-running"));
+                emit fileChangeFinished(refused);
+                requestScan(QStringLiteral("own"));
+                return;
+            }
+            FileChangeHooks used = hooks;
+            if (!used.placing.read)
+                used.placing.read = m_options.read;
+            if (!used.placing.log) {
+                used.placing.log = [this](bool warning, const QString &text) {
+                    log(warning ? journal::Level::Warning : journal::Level::Info, text);
+                };
+            }
+            const FileChangeReport report = runFileChange(root, cache, change, used);
+            log(report.done() ? journal::Level::Info : journal::Level::Warning,
+                QStringLiteral("ipod change: %1, %2 entries, %3 failed")
+                    .arg(change.operation)
+                    .arg(report.entries)
+                    .arg(report.failed));
+            emit fileChangeFinished(report);
+            requestScan(QStringLiteral("own"));
         },
         true);
 }
