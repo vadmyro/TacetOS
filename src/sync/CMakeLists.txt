@@ -14,6 +14,10 @@ qt_add_library(tacet_sync STATIC
     convertrule.h
     database.cpp
     database.h
+    fatnames.cpp
+    fatnames.h
+    filecopy.cpp
+    filecopy.h
     listing.cpp
     listing.h
     plan.cpp

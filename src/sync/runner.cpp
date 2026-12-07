@@ -3,6 +3,7 @@
 
 #include "runner.h"
 
+#include "filecopy.h"
 #include "listing.h"
 #include "sources.h"
 
@@ -501,78 +502,33 @@ private:
     // Section 6.2.
     FileEnd copyOne(const PlannedFile &file, bool replace, Failure &fail)
     {
-        const QString target = abs(file.path);
-        const QString partPath =
-            abs(joinPath(parentPath(file.path),
-                         QString(kPartPrefix) + entryName(file.path) + QString(kPartSuffix)));
-        QFile source(file.sourcePath);
-        if (!source.open(QIODevice::ReadOnly)) {
-            fail = {QStringLiteral("read"), source.errorString()};
-            return FileEnd::Failed;
-        }
-        const qint64 size = source.size();
-        const QDateTime time = source.fileTime(QFileDevice::FileModificationTime);
-        QFile part(partPath);
-        if (!part.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            fail = {QStringLiteral("write"), part.errorString()};
-            return FileEnd::Failed;
-        }
-        const auto abandon = [&](FileEnd end) {
-            part.close();
-            if (thereNow())
-                QFile::remove(partPath);
-            return end;
+        FileCopy copy;
+        copy.source = file.sourcePath;
+        copy.target = abs(file.path);
+        if (replace)
+            copy.replaced = abs(file.oldPath);
+        copy.chunk = m_chunk;
+        copy.stop = &m_stop;
+        copy.failWrite = [this] {
+            return m_request.hooks.failWrite ? m_request.hooks.failWrite(++m_writes) : QString();
         };
-        qint64 total = 0;
-        while (true) {
-            if (m_stop)
-                return abandon(FileEnd::Stopped);
-            const QByteArray data = source.read(m_chunk);
-            if (data.isEmpty()) {
-                if (source.error() != QFileDevice::NoError || !source.atEnd()) {
-                    fail = {QStringLiteral("read"), source.errorString()};
-                    return abandon(FileEnd::Failed);
-                }
-                break;
-            }
-            const QString injected =
-                m_request.hooks.failWrite ? m_request.hooks.failWrite(++m_writes) : QString();
-            if (!injected.isEmpty()) {
-                fail = {QStringLiteral("write"), injected};
-                return abandon(FileEnd::Failed);
-            }
-            if (part.write(data) != data.size()) {
-                fail = {QStringLiteral("write"), part.errorString()};
-                return abandon(FileEnd::Failed);
-            }
-            total += data.size();
-            m_bytesDone += data.size();
+        copy.stillThere = [this] { return thereNow(); };
+        copy.written = [this](qint64 bytes) {
+            m_bytesDone += bytes;
             m_progress.bytesDone = m_bytesDone;
             sendProgress(false);
+        };
+        CopyFailure failed;
+        switch (copyFile(copy, failed)) {
+        case CopyEnd::Ok:
+            return FileEnd::Ok;
+        case CopyEnd::Stopped:
+            return FileEnd::Stopped;
+        case CopyEnd::Failed:
+            break;
         }
-        if (!part.flush() || !part.setFileTime(time, QFileDevice::FileModificationTime)) {
-            fail = {QStringLiteral("time"), part.errorString()};
-            return abandon(FileEnd::Failed);
-        }
-        part.close();
-        if (part.error() != QFileDevice::NoError) {
-            fail = {QStringLiteral("write"), part.errorString()};
-            return abandon(FileEnd::Failed);
-        }
-        if (replace && !QFile::remove(abs(file.oldPath))) {
-            fail = {QStringLiteral("remove"), QStringLiteral("cannot remove the old file")};
-            return abandon(FileEnd::Failed);
-        }
-        if (!part.rename(target)) {
-            fail = {QStringLiteral("rename"), part.errorString()};
-            return abandon(FileEnd::Failed);
-        }
-        if (QFileInfo(target).size() != total || total != size) {
-            fail = {QStringLiteral("size"),
-                    QStringLiteral("the size is not the one of the source")};
-            return abandon(FileEnd::Failed);
-        }
-        return FileEnd::Ok;
+        fail = {failed.step, failed.error};
+        return FileEnd::Failed;
     }
 
     // Section 6.5: a failure of one entry. `Done` means that the run goes on.

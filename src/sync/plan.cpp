@@ -3,6 +3,7 @@
 
 #include "plan.h"
 
+#include "fatnames.h"
 #include "syncconstants.h"
 
 #include <QFile>
@@ -34,21 +35,6 @@ QString firstComponent(const QString &path)
 int depth(const QString &path)
 {
     return static_cast<int>(path.count(QLatin1Char('/')));
-}
-
-// Section 4.5: a name FAT32 refuses.
-bool badName(const QString &name)
-{
-    if (name.isEmpty() || name.size() > 255)
-        return true;
-    if (name.endsWith(QLatin1Char(' ')) || name.endsWith(QLatin1Char('.')))
-        return true;
-    static const QString forbidden = QStringLiteral("\"*/:<>?\\|");
-    for (const QChar c : name) {
-        if (c.unicode() < 32 || forbidden.contains(c))
-            return true;
-    }
-    return false;
 }
 
 bool isPartFile(const SyncEntry &entry)
@@ -320,7 +306,7 @@ SyncPlan planSync(const SyncListing &library, const SyncListing &ipod, bool mirr
             plan.skipped.append({entry.libraryPath, SkipReason::NoConverter});
             continue;
         }
-        if (badName(name)) {
+        if (fatNameProblem(name) != NameProblem::None) {
             skip(SkipReason::BadName);
             continue;
         }
