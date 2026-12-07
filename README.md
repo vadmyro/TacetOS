@@ -51,7 +51,7 @@
 | Test devices | Disk image test devices, privileged helper | ✅ 6/6 |
 | **v0.2** | Install and reset wizard | ✅ 12/12 |
 | **v0.3** | TacetOS firmware | ✅ 12/12 |
-| **v0.4** | Music library and sync | ⏳ 10/13 |
+| **v0.4** | Music library and sync | ⏳ 12/13 |
 | **v0.5** | Settings, fonts, menus | ⏳ 0/8 |
 | **v0.6** | Themes | ⏳ 0/11 |
 | **v0.7** | Translations | ⏳ 0/3 |
@@ -61,7 +61,7 @@
 
 ### Now: Music library and sync
 
-- [ ] Library scan, tags and a local cache
+- [x] Library scan, tags and a local cache
 - [x] Sorting rules from the spec, with reference tests
 - [x] Rules editable in the app: genres, languages, artists
 - [x] Library view: cover art, list, tag editing, "to sort" queue
@@ -72,7 +72,7 @@
 - [x] Exported playlist to a "to find" list: what you already have, what is missing (no downloads, only links to legal sources)
 - [x] Import folder and drag and drop: TacetOS tags, sorts and readies your own files, opens `.zip` albums, spots duplicates
 - [x] iPod card: a faithful drawing of the model and its colour, a storage bar by type, a clear summary
-- [ ] iPod file browser: see, move, rename and delete the files on the iPod, with the same change offered in the library
+- [x] iPod file browser: see, move, rename and delete the files on the iPod, with the same change offered in the library
 - [ ] Real-device test with a full library
 
 Every task is listed in the [roadmap](docs/ROADMAP.md). News is posted on the [Discord server](https://discord.gg/XfXtZeUFYs).
