@@ -29,7 +29,10 @@ class TestIpodFilesRun : public QObject
         worker.wait();
         for (const QList<QVariant> &line : lines)
             m_lines << line.at(1).toString();
-        return finished.value(0).value(0).value<FilesResult>();
+        if (finished.size() != 1)
+            qFatal("not finished");
+        // No temporary QVariant here: GCC 13 reports a false array-bounds error on it.
+        return finished.at(0).at(0).value<FilesResult>();
     }
 
     static FilesRequest request(const fake::Volume &v, const FilesOperation &operation)
@@ -141,7 +144,8 @@ private slots:
         QSignalSpy finished(&worker, &FilesWorker::filesFinished);
         QVERIFY(worker.start(r));
         worker.wait();
-        QCOMPARE(finished.value(0).value(0).value<FilesResult>().outcome, SyncOutcome::Stopped);
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished.at(0).at(0).value<FilesResult>().outcome, SyncOutcome::Stopped);
         QCOMPARE(fake::listing(v.at("Notes/Quux")), QStringList{"f00.mp3:10"});
     }
 
