@@ -46,6 +46,9 @@ FilesModel::FilesModel(const QString &mountPoint, const QStringList &firmwareFol
     : QSortFilterProxyModel(parent), mount_(QDir::cleanPath(mountPoint)),
       firmwareFolders_(firmwareFolders)
 {
+    // The C locale compares character codes and ignores the numeric mode.
+    if (collator_.locale().language() == QLocale::C)
+        collator_.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
     collator_.setNumericMode(true);
     collator_.setCaseSensitivity(Qt::CaseInsensitive);
     reload();
